@@ -27,14 +27,18 @@ describe('daily challenge', () => {
     expect(a).toEqual(b);
     expect(pool.tracks).toContain(a.track);
     expect(DAILY_TIMES).toContain(a.time);
-    for (const t of pool.tracks) expect(TRACKS[t]).toBeDefined(); // every pool track has lap rules
+    for (const p of DAILY_POOLS) for (const t of p.tracks) expect(TRACKS[t] && !TRACKS[t].preview, t).toBe(true); // has lap rules and is listed
   });
 
   it('runs every track once per cycle and never the same track two days running', () => {
-    const all = days(pool.from, 365).map((d) => dailyChallenge(d)!.track);
-    for (let i = 1; i < all.length; i++) expect(all[i]).not.toBe(all[i - 1]);
-    const n = pool.tracks.length;
-    for (let c = 0; c + n <= all.length; c += n) expect(new Set(all.slice(c, c + n)).size).toBe(n);
+    const all = days(pool.from, 730).map((d) => dailyChallenge(d)!.track);
+    for (let i = 1; i < all.length; i++) expect(all[i], `day ${i}`).not.toBe(all[i - 1]); // across a change of pool too
+    DAILY_POOLS.forEach((p, k) => {
+      const next = DAILY_POOLS[k + 1], n = p.tracks.length;
+      const len = next ? (Date.parse(next.from) - Date.parse(p.from)) / DAY_MS : 365;
+      const own = days(p.from, len).map((d) => dailyChallenge(d)!.track);
+      for (let c = 0; c + n <= own.length; c += n) expect(new Set(own.slice(c, c + n)).size).toBe(n);
+    });
   });
 
   it('has no challenge before the first pool or for a bad day', () => {
