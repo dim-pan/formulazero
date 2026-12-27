@@ -52,6 +52,7 @@ export const DAILY_TIMES = ['Morning', 'Midday', 'Afternoon', 'Golden hour', 'Su
 /** Track pools by start day, oldest first. Never edit a pool once its day has come (that would change past challenges): add a new one. */
 export const DAILY_POOLS: { from: string; tracks: string[] }[] = [
   { from: '2026-11-26', tracks: ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel'] },
+  { from: '2026-12-31', tracks: ['brianza-park', 'port-azur', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'dois-lagos'] },
 ];
 /** Hand-picked days, over the rotation. */
 export const DAILY_OVERRIDES: Record<string, { track: string; time: string }> = {};
