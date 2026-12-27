@@ -5,9 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      notes:
+        description: What players read about this update (default is the last merge's title)
 
+# Write: each release tags its commit, which patch reads from GitHub.
 permissions:
-  contents: read
+  contents: write
 
 # One at a time, so two merges never pick the same version. A newer merge replaces one still waiting.
 concurrency:
@@ -42,6 +46,7 @@ jobs:
         working-directory: apps/web
         env:
           PCH_TOKEN: ${{ secrets.PCH_TOKEN }}
+          NOTES: ${{ inputs.notes }}
           SUPABASE: ${{ vars.VITE_SUPABASE_URL }}
           SERVER: ${{ vars.VITE_GAME_SERVER_URL }}
         run: |
@@ -53,5 +58,6 @@ jobs:
             '.version = $v | .project = $p | .recipe.network.connect = ["https://\($db)", "wss://\($db)", "https://\($gs)", "wss://\($gs)"]' patch.json > patch.tmp && mv patch.tmp patch.json
           # "feat(menu): new thing (#12)" reads as "new thing" to players.
           notes=$(git log -1 --format=%s | sed -E 's/^[a-z]+(\([^)]*\))?!?: //; s/ \(#[0-9]+\)$//')
+          notes="${NOTES:-$notes}"
           echo "Publishing $next: $notes" | tee -a "$GITHUB_STEP_SUMMARY"
           npx -y "$PCH" publish . --channel public --changelog "$notes" --wait 600

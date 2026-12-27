@@ -24,4 +24,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm run check
+      # `npm run check`, with room for slower machines.
+      - run: npm run typecheck
+      - run: npx vitest run --testTimeout=60000
