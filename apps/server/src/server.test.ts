@@ -399,4 +399,22 @@ describe('ranked races', () => {
     await until(() => back.of('welcome').length > 0 || back.of('error').length > 0);
     expect(back.of('error')).toEqual([]);
   });
+
+  it('caps connections per address, open races and messages', async () => {
+    await server.close();
+    server = await startServer({ port: 0, verify: withDevTokens(null), names: devNames, limits: { socketsPerIp: 2, rooms: 1, messagesPerS: 20 } });
+    const a = await client('alice', 'AAAAAA');
+    await until(() => a.of('welcome').length > 0);
+    const b = await client('bob', 'BBBBBB'); // a second race
+    await until(() => b.of('error').length > 0);
+    expect(b.of('error')[0].code).toBe('room_full');
+    await b.closed;
+    const c = await client('carol', 'AAAAAA'); // bob's place is free again
+    await until(() => c.of('welcome').length > 0);
+    const refused = new WebSocket(`ws://localhost:${server.port}`);
+    expect(await new Promise((r) => refused.once('error', (e) => r(e.message)))).toContain('429');
+    for (let i = 0; i < 60; i++) c.ws.send(JSON.stringify({ type: 'ping', t0: i }));
+    await c.closed;
+    expect(a.ws.readyState).toBe(WebSocket.OPEN);
+  });
 });
