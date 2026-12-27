@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "apps/web/dist",
+  "git": { "deploymentEnabled": { "**": false, "main": true, "preview/**": true } },
   "rewrites": [
     { "source": "/t/:link", "destination": "/api/track?link=:link" },
     { "source": "/t-image/:link/:version", "destination": "/api/track-image?link=:link" },

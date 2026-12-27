@@ -43,7 +43,7 @@ your own Supabase project (`supabase/`) and game server (`apps/server`).
 
 ## Contributing
 
-Issues and pull requests are welcome. Run `npm run check` first, and keep real series, team, sponsor and venue names out of
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Run `npm run check` first, and keep real series, team, sponsor and venue names out of
 the game. By sending a change you agree to license it the same way as the file it changes.
 
 Found a security problem or a way to fake lap times? Email hello@builtbydimi.com instead of opening an issue.

@@ -33,7 +33,11 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   Admins (`npm run tracks -- admin <name>`) approve them in the game, under Time trial > Community; an approval covers one
   version and name, so a change waits for another look.
 - `api/` - Vercel functions: track share pages (`/t/<slug>`), their preview pictures, and the kit's address.
-- `npm run build:patch` - the build for patch.gg (their sandboxed frame and sign-in). Uploading it is up to you.
+- `.github/workflows/check.yml` - `npm run check` on every pull request; `main` only takes changes that pass it.
+- `.github/workflows/patch.yml` - every push to main goes public on patch.gg with the next free version number. Runs only where the
+  `PATCH_PROJECT` variable is set; also needs the `PCH_TOKEN` secret and the
+  `VITE_*` variables it reads. It fills in `patch.json`'s project, version and hosts.
+- Vercel deploys `main` and branches named `preview/...` only (`vercel.json`).
 - `reports/physics.md` - written by the physics tests; numbers to compare with real data.
 
 ## Rules
