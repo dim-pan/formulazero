@@ -2,7 +2,6 @@
 // Car-to-car follows the sim-racing model: each client resolves only its own car, against the other cars as
 // moving equal-mass bodies; the other client resolves the mirror contact, so both cars react.
 import type { Car } from './car';
-import type { RigidBody } from './vehicle';
 import type { CarParams } from './params';
 import { add, cross, dot, qConj, qRotate, scale, sub, v3, type Quat, type Vec3 } from './math';
 
@@ -23,7 +22,7 @@ export interface ContactOptions {
  * Push the car out along horizontal normal n (pointing away from the obstacle) by its share of pen and apply the
  * contact impulse at `world`. Returns the closing speed, m/s (0 when the bodies are already separating).
  */
-export function resolveContact(car: RigidBody, world: Vec3, n: Vec3, pen: number, o: ContactOptions): number {
+export function resolveContact(car: Car, world: Vec3, n: Vec3, pen: number, o: ContactOptions): number {
   const S = car.state;
   const P = car.params;
   const I = P.inertia;
