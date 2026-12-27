@@ -10,6 +10,7 @@ export const FLAGS: Record<Country, string> = {
   be: '<svg class="flag" viewBox="0 0 3 2" aria-label="Belgium"><path fill="#000" d="M0 0h1v2H0z"/><path fill="#fdda24" d="M1 0h1v2H1z"/><path fill="#ef3340" d="M2 0h1v2H2z"/></svg>',
   es: '<svg class="flag" viewBox="0 0 3 2" aria-label="Spain"><path fill="#aa151b" d="M0 0h3v2H0z"/><path fill="#f1bf00" d="M0 .5h3v1H0z"/></svg>',
   at: '<svg class="flag" viewBox="0 0 3 2" aria-label="Austria"><path fill="#c8102e" d="M0 0h3v2H0z"/><path fill="#fff" d="M0 .667h3v.667H0z"/></svg>',
+  mc: '<svg class="flag" viewBox="0 0 3 2" aria-label="Monaco"><path fill="#ce1126" d="M0 0h3v1H0z"/><path fill="#fff" d="M0 1h3v1H0z"/></svg>',
   br: '<svg class="flag" viewBox="0 0 20 14" aria-label="Brazil"><path fill="#009c3b" d="M0 0h20v14H0z"/><path fill="#ffdf00" d="M10 1.6 18.4 7 10 12.4 1.6 7z"/><circle fill="#002776" cx="10" cy="7" r="3.5"/></svg>',
 };
 

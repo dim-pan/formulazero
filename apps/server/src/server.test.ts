@@ -345,6 +345,16 @@ describe('public rooms', () => {
     expect(a.of('race').at(-1)!.race).toMatchObject({ auto: true, host: null, laps: 3 });
   });
 
+  it('keeps a race on a preview track private, since nobody else could see it', async () => {
+    const id = Object.keys(TRACKS).find((t) => TRACKS[t].preview);
+    if (!id) return;
+    const a = await client('alice', 'PUBAAA', { public: true, track: id });
+    await until(() => a.of('welcome').length > 0);
+    expect(a.of('welcome')[0].room.public).toBe(false);
+    const list = (await (await fetch(`http://localhost:${server.port}/rooms`)).json()) as { code: string; players: number }[];
+    expect(list.map((r) => r.players)).toEqual([0]); // still the shared empty room
+  });
+
   it('offers one empty room only when no public room is open, the same code for everyone until it opens', async () => {
     const get = async () => (await (await fetch(`http://localhost:${server.port}/rooms`)).json()) as { code: string; players: number; phase: string }[];
     const [open] = await get();

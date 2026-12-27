@@ -55,12 +55,16 @@ export const sectionAt = (s: number): Section => {
   for (const sec of SECTIONS) if (s >= sec.s) cur = sec;
   return cur;
 };
-export const kindAt = (s: number, side: Side): BarrierKind => (side < 0 ? sectionAt(s).L : sectionAt(s).R);
-export const fenceAt = (s: number, side: Side): boolean => (side < 0 ? sectionAt(s).fenceL : sectionAt(s).fenceR);
+type Street = { tunnel: [number, number] } | undefined; // track.json street
+const inTunnel = (s: number, t: NonNullable<Street>) => s > t.tunnel[0] && s < t.tunnel[1];
+/** Street circuits: three-rail Armco with stretches of advertising, catch fence all round, a bare concrete wall in the tunnel. */
+export const kindAt = (s: number, side: Side, street?: Street): BarrierKind => (street ? (inTunnel(s, street) ? 'concrete' : (Math.floor(s / 90) * 7 + side) % 5 < 2 ? 'banner' : 'armco3') : side < 0 ? sectionAt(s).L : sectionAt(s).R);
+export const fenceAt = (s: number, side: Side, street?: Street): boolean => (street ? !inTunnel(s, street) : side < 0 ? sectionAt(s).fenceL : sectionAt(s).fenceR);
 export const isWall = (k: BarrierKind) => k === 'board' || k === 'banner' || k === 'concrete';
 
 /** 0..1, how far the tyre wall sits in front of the barrier at s on this side. */
-export function tyreAt(s: number, side: Side): number {
+export function tyreAt(s: number, side: Side, street?: Street): number {
+  if (street) return 0;
   let w = 0;
   for (const [a, b, sd] of TYRE_WALLS) {
     if (sd !== side) continue;

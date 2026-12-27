@@ -31,6 +31,8 @@ export interface TrackData {
   /** Aligned aerial image over the terrain tile, north-up in world axes. */
   imagery: { file: string; x0: number; z0: number; width: number; height: number; licence: string };
   /** Kerb block colours (1 m each, repeating) and painted run-off colour; absent: tricolour kerbs, green paint. */
+  /** Street circuit: a city drawn from city.json, and the tunnel's lap distances (m). */
+  street?: { tunnel: [number, number] };
   look?: { kerb: string[]; paint: string | null; /** No stones or dust from the run-off on the road. */ cleanEdges?: boolean };
 }
 

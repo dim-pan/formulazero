@@ -532,12 +532,15 @@ export function createTrackMesh(ground: TrackGround, renderer: THREE.WebGLRender
     scatter.group.visible = on && own?.theme !== 'desert'; // no lawn in the desert
     (mats.gravel.userData.relief as THREE.Vector3).y = on ? GRAVEL_POM_RANGE : 0;
   };
+  const addTerrain = () => { g.add(buildTerrain(ground, mats.terrain as THREE.MeshStandardMaterial)); };
+  if (ground.data.street) g.userData.addTerrain = addTerrain; // the city draws its own ground; this stands in if it fails to load
+  else addTerrain();
   g.add(
-    buildTerrain(ground, mats.terrain as THREE.MeshStandardMaterial),
     buildRibbon(ground, layout, mats),
     buildStartAndGrid(ground),
     scatter.group,
   );
+  if (ground.data.street) return g;
   // Flat ground to the horizon beyond the terrain tile.
   const far = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshStandardMaterial({ color: own ? LAND[own.theme].far : 0x48573a, roughness: 1 }));
   far.rotation.x = -Math.PI / 2;

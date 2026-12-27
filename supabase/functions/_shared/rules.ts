@@ -18,7 +18,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** Per track: fastest believable lap (the centreline lap model gives 88.3 s, the racing line a few seconds less),
  * how many painted grid boxes it has (track.json grid.slots; caps a multiplayer room) and its lap length in m
  * (track.json length; the race server counts laps from it). */
-export const TRACKS: Record<string, { minLapMs: number; gridSlots: number; lengthM: number }> = {
+export const TRACKS: Record<string, { minLapMs: number; gridSlots: number; lengthM: number; preview?: true /* not offered or voted for yet */ }> = {
   'brianza-park': { minLapMs: 78_000, gridSlots: 22, lengthM: 5792.17 },
   'dois-lagos': { minLapMs: 64_000, gridSlots: 22, lengthM: 4285.9 }, // shorter lap; real pole is around 70 s
   'pearl-marina': { minLapMs: 76_000, gridSlots: 22, lengthM: 5295.74 }, // real pole is around 82 s (estimate)
@@ -26,6 +26,7 @@ export const TRACKS: Record<string, { minLapMs: number; gridSlots: number; lengt
   'eau-bleue': { minLapMs: 94_000, gridSlots: 22, lengthM: 6990.42 }, // real pole is around 100 s (estimate)
   'sandia-park': { minLapMs: 66_000, gridSlots: 22, lengthM: 4656.71 }, // real pole is around 72 s (estimate)
   bergspiel: { minLapMs: 58_000, gridSlots: 22, lengthM: 4308.28 }, // real pole is around 64 s (estimate)
+  'port-azur': { minLapMs: 64_000, gridSlots: 22, lengthM: 3287.84 }, // real pole is around 70 s (estimate)
 };
 
 /** Old track ids still sent by cached clients, mapped to the current id. */

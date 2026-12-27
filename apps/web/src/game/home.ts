@@ -1,7 +1,7 @@
 // Home screen, shown before anything heavy loads. Tabs: Home (pick a mode, then a track), Leaderboard and Settings; the player's name opens their Profile.
 // Mouse, keyboard (arrows / Enter / Esc) and controller (D-pad or stick, A, B) all work.
 import { ROOM_CODE_RE } from '@fz/net/messages';
-import { ACTIVE_TRACKS, activeTrack, type TrackInfo } from '../track/registry';
+import { ACTIVE_TRACKS, DEFAULT_TRACK, activeTrack, trackInfo, type TrackInfo } from '../track/registry';
 import { HELP, HELP_TOUCH, rowKeys } from './controlsHelp';
 import { binds } from './bindings';
 import { KeybindsModal } from './keybinds';
@@ -990,9 +990,10 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
       drawRooms();
       // A driver already in a lobby races as soon as someone joins: they come first.
       const best = openRooms.find((r) => r.phase === 'lobby' && r.players > 0 && r.players < r.maxCars) ?? openRooms[0];
-      trackEvent('home_mp_online', { result: best ? 'matched' : 'new', track: best?.track ?? mpTrack, players: best?.players ?? 0 });
+      const fresh = trackInfo(mpTrack)?.preview ? DEFAULT_TRACK.id : mpTrack; // nobody else sees races on a hidden track
+      trackEvent('home_mp_online', { result: best ? 'matched' : 'new', track: best?.track ?? fresh, players: best?.players ?? 0 });
       go(best ? { mode: 'multiplayer', track: best.track, room: best.code, created: false, contact: best.contact, public: true, online: true }
-        : { mode: 'multiplayer', track: mpTrack, room: newRoomCode(), created: true, contact: true, public: true, online: true });
+        : { mode: 'multiplayer', track: fresh, room: newRoomCode(), created: true, contact: true, public: true, online: true });
     };
 
     // Multiplayer: create a race on a track (car contact on or off), or join one by its code.
@@ -1112,7 +1113,7 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
       }
       if (act === 'create') {
         const contact = el.querySelector<HTMLInputElement>('input[name=contact]')!.checked;
-        const pub = el.querySelector<HTMLInputElement>('input[name=public]')!.checked;
+        const pub = el.querySelector<HTMLInputElement>('input[name=public]')!.checked && !trackInfo(mpTrack)?.preview;
         trackEvent('home_mp_create', { track: mpTrack, contact, public: pub });
         return go({ mode: 'multiplayer', track: mpTrack, room: newRoomCode(), created: true, contact, public: pub });
       }

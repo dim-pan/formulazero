@@ -88,7 +88,7 @@ describe('straight-mode zones', () => {
   });
 
   // Players: "silverstone t1 is little understeer because the sm closed too late". It needed twice the low-drag grip.
-  for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel']) {
+  for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
     it(`${id}: the wings are shut before the racing line needs the grip`, { timeout: 60000 }, () => {
       const p = car2026(), D = JSON.parse(readFileSync(`public/track/${id}/track.json`, 'utf8')) as TrackData;
       const ref = (JSON.parse(readFileSync(`public/track/${id}/raceline.json`, 'utf8')) as { offsets: number[] }).offsets;

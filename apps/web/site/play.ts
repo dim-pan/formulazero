@@ -103,12 +103,12 @@ export const HOW_TO: Record<Lang, HowTo> = {
 const LANDING: Record<'zh', { title: string; description: string; h1: string; lead: string; points: string[]; tracksH: string }> = {
   zh: {
     title: 'FormulaZero - 免费浏览器赛车游戏',
-    description: '在浏览器中免费驾驶混合动力赛车，无需下载。真实物理、能量策略、七条真实赛道、全球排行榜和在线多人比赛。',
+    description: '在浏览器中免费驾驶混合动力赛车，无需下载。真实物理、能量策略、八条真实赛道、全球排行榜和在线多人比赛。',
     h1: '免费浏览器赛车游戏',
     lead: '在浏览器中驾驶混合动力开轮赛车，驰骋真实赛道。无需下载，无需注册，完全免费。',
     points: [
       '真实物理：轮胎、刹车、空气动力，以及需要管理电量的 350 千瓦电机。',
-      '七条依据地图和高程数据重建的真实赛道。',
+      '八条依据地图和高程数据重建的真实赛道。',
       '全球计时赛排行榜，可挑战最快车手的幽灵车。',
       '最多八辆车同场的在线多人比赛，含排位赛。',
       '支持键盘、手柄、方向盘，也可以把手机当方向盘。',

@@ -40,7 +40,7 @@ export const TRACK_PAGES: TrackPage[] = [
       en: {
         country: 'Brazil', tag: 'A short, hilly lap in Brazil',
         description: 'Race Dois Lagos free in your browser: a short, hilly 4.3 km circuit in Brazil with over 40 m of elevation change, built from real map and elevation data.',
-        intro: 'Dois Lagos is the shortest lap in FormulaZero and the hilliest, with more than 40 metres between its highest and lowest points. The road climbs and drops all lap, so braking points and traction change from corner to corner.',
+        intro: 'Dois Lagos is a short, hilly lap, with more than 40 metres between its highest and lowest points. The road climbs and drops all lap, so braking points and traction change from corner to corner.',
         points: [
           'More than 40 m of elevation change, with uphill and downhill braking zones.',
           'One of the shortest laps in the game, so every tenth counts on the leaderboard.',
@@ -51,7 +51,7 @@ export const TRACK_PAGES: TrackPage[] = [
       zh: {
         country: '巴西', tag: '巴西一条短而起伏的赛道',
         description: '在浏览器中免费驾驶 Dois Lagos：位于巴西、长 4.3 公里的短赛道，高低落差超过 40 米，根据真实地图和高程数据打造。',
-        intro: 'Dois Lagos 是 FormulaZero 中最短、起伏最大的赛道，最高点与最低点相差 40 多米。整圈路面上上下下，每个弯的刹车点和牵引力都不一样。',
+        intro: 'Dois Lagos 是一条短而起伏的赛道，最高点与最低点相差 40 多米。整圈路面上上下下，每个弯的刹车点和牵引力都不一样。',
         points: [
           '超过 40 米的高低落差，有上坡刹车也有下坡刹车。',
           '游戏中圈长最短的赛道之一，排行榜上每十分之一秒都很关键。',
@@ -196,6 +196,33 @@ export const TRACK_PAGES: TrackPage[] = [
       },
     },
   },
+  {
+    id: 'port-azur', name: 'Port Azur', color: '#ff8a5c', lengthKm: '3.288', elevationM: 41,
+    copy: {
+      en: {
+        country: 'Monaco', tag: 'A tight street lap round a Riviera harbour',
+        description: 'Race Port Azur free in your browser: a 3.3 km street circuit on the French Riviera coast, with barriers at the road edge, a tunnel and a harbour full of boats.',
+        intro: 'Port Azur is the shortest and tightest lap in FormulaZero: 3.3 km of city streets with the barriers right beside the road. It climbs from the harbour to the square, drops through the slowest hairpin in the game, then runs through a tunnel and back along the water.',
+        points: [
+          'Barriers at the road edge all lap: there is no run-off to save a mistake.',
+          'The slowest hairpin in the game, on a steep downhill.',
+          'A tunnel along the sea, then a heavy stop into the harbour chicane.',
+          'Built from OpenStreetMap streets and buildings, laser-scan heights and aerial photos.',
+        ],
+      },
+      zh: {
+        country: '摩纳哥', tag: '环绕里维埃拉海港的狭窄街道赛道',
+        description: '在浏览器中免费驾驶 Port Azur：一条位于里维埃拉海岸、长 3.3 公里的街道赛道，护栏紧贴路边，有隧道和停满船只的海港。',
+        intro: 'Port Azur 是 FormulaZero 中最短、最窄的赛道：3.3 公里的城市街道，护栏就在路边。赛道从海港爬升到广场，下坡通过游戏中最慢的发夹弯，再穿过隧道，沿着水边返回。',
+        points: [
+          '整圈护栏紧贴路边，没有缓冲区可以挽救失误。',
+          '游戏中最慢的发夹弯，位于陡峭的下坡上。',
+          '沿海的隧道，随后重刹进入海港减速弯。',
+          '依据 OpenStreetMap 街道与建筑、激光扫描高程和航拍影像打造。',
+        ],
+      },
+    },
+  },
 ];
 
 const T: Record<Lang, { length: string; elevation: string; country: string; about: string; car: string; carText: (howTo: string) => string;
@@ -207,9 +234,9 @@ const T: Record<Lang, { length: string; elevation: string; country: string; abou
     more: 'More tracks', drive: (n) => `Drive ${n}`, free: 'Free to play in your browser, no download.',
     boardTitle: (n) => `${n} leaderboard`, loading: 'Loading the fastest laps...', setTime: 'Set your own time',
     hubTitle: 'Racing tracks - Free browser racing game | FormulaZero',
-    hubDesc: 'Seven real-world circuits rebuilt from map and elevation data, from Brianza Park and Eau Bleue to Pearl Marina. Race them free in your browser.',
+    hubDesc: 'Eight real-world circuits rebuilt from map and elevation data, from Brianza Park and Eau Bleue to Pearl Marina. Race them free in your browser.',
     hubH1: 'Racing tracks',
-    hubLead: 'Seven real-world circuits, rebuilt from map and elevation data, to race free in your browser. Set a time trial lap on the global leaderboard, race a ghost, or line up against up to seven other players online.',
+    hubLead: 'Eight real-world circuits, rebuilt from map and elevation data, to race free in your browser. Set a time trial lap on the global leaderboard, race a ghost, or line up against up to seven other players online.',
     madeH: 'How the tracks are made',
     madeText: 'Each layout comes from OpenStreetMap data, with survey elevation and satellite imagery for the ground, kerbs, trees and buildings. Names are our own: FormulaZero is not affiliated with any circuit or racing series.',
   },
@@ -219,9 +246,9 @@ const T: Record<Lang, { length: string; elevation: string; country: string; abou
     more: '更多赛道', drive: (n) => `驾驶 ${n}`, free: '在浏览器中免费游玩，无需下载。',
     boardTitle: (n) => `${n} 排行榜`, loading: '正在加载最快圈速...', setTime: '跑出你的成绩',
     hubTitle: '赛道 - 免费浏览器赛车游戏 | FormulaZero',
-    hubDesc: '七条依据地图和高程数据重建的真实赛道，从 Brianza Park、Eau Bleue 到 Pearl Marina。在浏览器中免费驾驶。',
+    hubDesc: '八条依据地图和高程数据重建的真实赛道，从 Brianza Park、Eau Bleue 到 Pearl Marina。在浏览器中免费驾驶。',
     hubH1: '赛道',
-    hubLead: '七条依据地图和高程数据重建的真实赛道，在浏览器中免费驾驶。在全球计时赛排行榜上刷圈速、挑战幽灵车，或与最多七名玩家在线比赛。',
+    hubLead: '八条依据地图和高程数据重建的真实赛道，在浏览器中免费驾驶。在全球计时赛排行榜上刷圈速、挑战幽灵车，或与最多七名玩家在线比赛。',
     madeH: '赛道是如何制作的',
     madeText: '每条赛道的布局都来自 OpenStreetMap 数据，并使用测绘高程和卫星影像还原地面、路肩、树木和建筑。赛道名称为我们自拟：FormulaZero 与任何赛道或赛事均无关联。',
   },

@@ -74,7 +74,7 @@ describe('building footprints', () => {
   });
 
   it('stop a car driven flat out into every building it can reach', { timeout: 60000 }, () => {
-    for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel']) {
+    for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
       const { ground, footprints } = load(id);
       const targets = reachable(ground, footprints);
       if (id === 'dois-lagos') expect(targets.length).toBeGreaterThanOrEqual(4); // pit building and run-off sheds
@@ -94,7 +94,7 @@ describe('building footprints', () => {
   });
 
   it('never stand on the road (bridges and footprints mapped across it are left out)', { timeout: 60000 }, () => {
-    for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel']) {
+    for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
       const { ground, footprints } = load(id);
       for (const f of footprints) {
         const xs = f.poly.map((p) => p[0]), zs = f.poly.map((p) => p[1]);

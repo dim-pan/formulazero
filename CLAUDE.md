@@ -9,7 +9,7 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   It exports raw `.ts`, so consumers need a TS-aware loader or bundler (Vite, Vitest, tsx); plain `node`
   cannot load it. Body frame: x forward, y up, z right.
 - `apps/web/` (`@fz/web`) - the Vite game: `src/game/` three.js rendering, input, camera, HUD, tuning panel,
-  telemetry; `src/track/` track meshes and dressing; `src/pad/` the phone controller.
+  telemetry; `src/track/` track meshes and dressing (`city/`: street circuits); `src/pad/` the phone controller.
 - `packages/net/` (`@fz/net`) - multiplayer wire protocol, clock sync and remote-car interpolation. Same
   headless rules as the sim; shared by the game and the server.
 - `apps/server/` (`@fz/server`) - realtime WebSocket game server on Railway (rooms, Supabase JWT auth, relay).

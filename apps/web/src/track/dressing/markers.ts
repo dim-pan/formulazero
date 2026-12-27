@@ -109,9 +109,9 @@ export function createBrakeMarkers(ground: TrackGround): THREE.Group {
       const j = Math.floor((((s % ground.length) + ground.length) % ground.length) / D.step) % ground.n;
       const edge = D.halfWidth[j] + (z.side < 0 ? D.kerbL[j] : D.kerbR[j]);
       const wall = z.side < 0 ? D.wallL[j] : D.wallR[j];
-      const off = Math.min(edge + 3, wall - 0.8) * z.side;
+      const off = (D.street ? wall + 0.3 : Math.min(edge + 3, wall - 0.8)) * z.side; // on the fence where the barrier is close
       const x = pose.x + rx * off, zz = pose.z + rz * off;
-      const y = ground.height(x, zz);
+      const y = ground.height(x, zz) + (D.street ? 0.75 : 0);
       const board = new THREE.Mesh(boardGeo, [new THREE.MeshStandardMaterial({ map: boardTexture(dist), roughness: 0.5 }), backMat, backMat, backMat, backMat, backMat]);
       board.position.set(x, y + 1.25, zz);
       // +x face (the printed one) toward the approaching car, turned 15 degrees in toward the track.

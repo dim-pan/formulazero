@@ -88,7 +88,7 @@ export class Room {
     this.freshRatings = o.freshRatings;
     this.nextDriverS = o.nextDriverS;
     this.race = new Race(o.lengthM, o.minLapMs, now, Math.random, (r) => { const rated = this.rate(r); void o.onResult?.(r, this, rated); },
-      this.public ? { maxCars: () => this.maxCars, track: () => this.track, tracks: Object.keys(TRACKS), move: (t) => this.move(t) } : null);
+      this.public ? { maxCars: () => this.maxCars, track: () => this.track, tracks: Object.keys(TRACKS).filter((t) => !TRACKS[t].preview), move: (t) => this.move(t) } : null);
   }
 
   /** Public room: the vote picked another track. Players reload onto it (their seats are held meanwhile). */

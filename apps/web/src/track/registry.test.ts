@@ -88,11 +88,13 @@ describe('track registry', () => {
           tw.push(Math.abs(at(1.8, -0.8) + at(-1.8, 0.8) - at(1.8, 0.8) - at(-1.8, -0.8)));
         }
         tw.sort((a, b) => a - b);
-        expect(tw[Math.floor(tw.length * 0.99)], '99th percentile twist, m').toBeLessThan(0.006);
-        expect(tw[tw.length - 1], 'worst twist, m').toBeLessThan(0.02);
+        // A street hairpin on a hill twists by geometry: slope x curvature x wheelbase x track.
+        expect(tw[Math.floor(tw.length * 0.99)], '99th percentile twist, m').toBeLessThan(g.data.street ? 0.012 : 0.006);
+        expect(tw[tw.length - 1], 'worst twist, m').toBeLessThan(g.data.street ? 0.025 : 0.02);
       });
       it('has a lap rule', () => {
         expect(LAP_RULES[t.id]?.minLapMs).toBeGreaterThan(30_000);
+        expect(!!LAP_RULES[t.id]?.preview, 'hidden from the race server too').toBe(!!t.preview);
       });
     });
   }
@@ -112,8 +114,16 @@ describe('active tracks', () => {
   it('ships every track when unset', async () => {
     vi.stubEnv('VITE_TRACKS', undefined);
     const r = await load();
-    expect(r.ACTIVE_TRACKS.map((t) => t.id)).toEqual(TRACKS.map((t) => t.id));
+    expect(r.ACTIVE_TRACKS.map((t) => t.id)).toEqual(TRACKS.filter((t) => !t.preview).map((t) => t.id));
     expect(r.DEFAULT_TRACK.id).toBe('brianza-park');
+  });
+  it('keeps a preview track out of the list but opens it by address', async () => {
+    vi.stubEnv('VITE_TRACKS', undefined);
+    const r = await load();
+    for (const t of TRACKS.filter((x) => x.preview)) {
+      expect(r.ACTIVE_TRACKS.some((x) => x.id === t.id)).toBe(false);
+      expect(r.activeTrack(t.id)?.id).toBe(t.id);
+    }
   });
   it('opens old links by their old track id', async () => {
     vi.stubEnv('VITE_TRACKS', undefined);
