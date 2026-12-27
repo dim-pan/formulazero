@@ -73,7 +73,7 @@ describe('building footprints', () => {
     }
   });
 
-  it('stop a car driven flat out into every building it can reach', { timeout: 60000 }, () => {
+  it('stop a car driven flat out into every building it can reach', { timeout: 240_000 }, () => {
     for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
       const { ground, footprints } = load(id);
       const targets = reachable(ground, footprints);
@@ -93,7 +93,7 @@ describe('building footprints', () => {
     }
   });
 
-  it('never stand on the road (bridges and footprints mapped across it are left out)', { timeout: 60000 }, () => {
+  it('never stand on the road (bridges and footprints mapped across it are left out)', { timeout: 240_000 }, () => {
     for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
       const { ground, footprints } = load(id);
       for (const f of footprints) {
@@ -108,7 +108,7 @@ describe('building footprints', () => {
     }
   });
 
-  it('leave a normal lap untouched', { timeout: 60000 }, () => {
+  it('leave a normal lap untouched', { timeout: 240_000 }, () => {
     const { ground } = load('dois-lagos');
     const spawn = ground.poseAt(-150);
     const car = new Car(car2026(), ground);

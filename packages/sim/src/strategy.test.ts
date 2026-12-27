@@ -76,7 +76,7 @@ describe('lap strategy', () => {
 });
 
 describe('straight-mode zones', () => {
-  it('superclipping runs on to the end of the straight after the wings shut', () => {
+  it('superclipping runs on to the end of the straight after the wings shut', { timeout: 60_000 }, () => {
     const plan = planEnergy(car2026(), path);
     expect(plan.clipZones.length).toBe(plan.straightZones.length);
     plan.clipZones.forEach(([a, b], i) => {

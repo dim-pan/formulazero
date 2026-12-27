@@ -1,0 +1,57 @@
+# Every push to main goes public on patch.gg, as Vercel does for playformula0.com.
+name: patch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so two merges never pick the same version. A newer merge replaces one still waiting.
+concurrency:
+  group: patch
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.PATCH_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PCH: '@patchgg/cli@2.14.5'
+      PROJECT: ${{ vars.PATCH_PROJECT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:patch
+        env:
+          VITE_PATCH_LINK: '1'
+          VITE_GAME_SERVER_URL: ${{ vars.VITE_GAME_SERVER_URL }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - name: Check the build has its settings
+        env:
+          VITE_GAME_SERVER_URL: ${{ vars.VITE_GAME_SERVER_URL }}
+        run: test -n "$VITE_GAME_SERVER_URL" && grep -rq 'supabase\.co' apps/web/dist-patch/assets && grep -rqF "$VITE_GAME_SERVER_URL" apps/web/dist-patch/assets && ! grep -rq 'cdn\.patch\.gg' apps/web/dist-patch
+      - name: Publish
+        working-directory: apps/web
+        env:
+          PCH_TOKEN: ${{ secrets.PCH_TOKEN }}
+          SUPABASE: ${{ vars.VITE_SUPABASE_URL }}
+          SERVER: ${{ vars.VITE_GAME_SERVER_URL }}
+        run: |
+          # patch refuses a number it has seen, so the next one comes from its own list, not patch.json.
+          last=$(npx -y "$PCH" release list "$PROJECT" --json | jq -er '.data[].version' | sort -V | tail -1)
+          next="${last%.*}.$(( ${last##*.} + 1 ))"
+          # The project and the hosts the game may reach come from the repo's variables.
+          jq --arg v "$next" --arg p "$PROJECT" --arg db "${SUPABASE#https://}" --arg gs "${SERVER#wss://}" \
+            '.version = $v | .project = $p | .recipe.network.connect = ["https://\($db)", "wss://\($db)", "https://\($gs)", "wss://\($gs)"]' patch.json > patch.tmp && mv patch.tmp patch.json
+          # "feat(menu): new thing (#12)" reads as "new thing" to players.
+          notes=$(git log -1 --format=%s | sed -E 's/^[a-z]+(\([^)]*\))?!?: //; s/ \(#[0-9]+\)$//')
+          echo "Publishing $next: $notes" | tee -a "$GITHUB_STEP_SUMMARY"
+          npx -y "$PCH" publish . --channel public --changelog "$notes" --wait 600
