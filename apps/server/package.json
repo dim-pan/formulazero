@@ -1,0 +1,28 @@
+{
+  "name": "@fz/server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env.local src/index.ts",
+    "build": "node build.mjs",
+    "start": "node dist/index.mjs",
+    "bots": "tsx --env-file-if-exists=../../.env.local scripts/bots.ts",
+    "typecheck": "tsc -p .",
+    "netbench": "tsx netbench/cli.ts"
+  },
+  "dependencies": {
+    "@fz/net": "*",
+    "@fz/sim": "*",
+    "jose": "^6.1.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.10",
+    "tsx": "^4.20.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

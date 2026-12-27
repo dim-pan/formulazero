@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+.git
+.env*
+public
+refs
+reports
+research_notes
+scripts
+docs
+apps/web
+!apps/web/package.json
+apps/server/.cache

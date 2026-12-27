@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /fz/
+
+Sitemap: https://playformula0.com/sitemap.xml

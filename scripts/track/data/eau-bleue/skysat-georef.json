@@ -1,0 +1,32 @@
+{
+  "image": "SkySat, Planet Labs, Inc., 22 Apr 2018, CC BY-SA 4.0 (Wikimedia Commons)",
+  "size": [
+    3134,
+    3134
+  ],
+  "affine": [
+    1175.030603,
+    1.238805224,
+    0.003172152907,
+    631.1999167,
+    -0.01133409076,
+    1.241062408
+  ],
+  "note": "pixel u = a0 + a1*x + a2*z, v = a3 + a4*x + a5*z; world x east, z south, metres; pixel centres at +0.5",
+  "metresPerPixel": [
+    0.8072,
+    0.8058
+  ],
+  "rotationDeg": -0.524,
+  "shearDeg": 0.378,
+  "residual": {
+    "what": "cross-track offset (m) of the imaged road centre from the aligned OSM centreline",
+    "samples": 317,
+    "of": 3503,
+    "rms": 2.25,
+    "median": 1,
+    "p90": 3.63,
+    "p95": 5.25
+  },
+  "control": []
+}

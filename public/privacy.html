@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy - FormulaZero</title>
+<link rel="icon" href="/favicon-32.png" />
+<link rel="canonical" href="https://playformula0.com/privacy.html" />
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0f12; color: #e6ebef; font: 16px/1.6 system-ui, -apple-system, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 28px 0 6px; color: #00c2b8; }
+  p, li { color: #c4ccd2; }
+  a { color: #00c2b8; }
+  .muted { color: #7d8a94; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy</h1>
+  <p class="muted">FormulaZero, playformula0.com. Last updated 7 November 2026.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li><strong>Player account.</strong> An anonymous account is created when you play, so your laps can go on the leaderboard. It holds a random ID and the display name you choose.</li>
+    <li><strong>Laps.</strong> Lap and sector times, the device type (keyboard, controller, touch or phone as a controller) and a replay of your driving inputs, used to check laps.</li>
+    <li><strong>Google account (optional).</strong> If you choose "Save my account", we receive your Google email address and basic profile from Google, only to sign you back in to the same player. We do not access anything else in your Google account.</li>
+    <li><strong>Playing on patch.gg.</strong> If you are signed in to patch.gg when you play there, we receive an id for you from patch, only to keep your name, laps and rating on the same player. We do not receive your email address or anything else from your patch account. If you link your patch account on your profile here, that id is tied to your player until you unlink it.</li>
+    <li><strong>Usage analytics.</strong> Anonymous gameplay events (for example laps completed and settings used) to improve the game.</li>
+    <li><strong>In your browser.</strong> Your session, best lap and settings are kept in local storage on your device.</li>
+  </ul>
+
+  <h2>Phone as a controller</h2>
+  <p>If you pair a phone, its motion sensor is read on the phone only to work out steering; the readings are not stored or sent anywhere except as steering input to your game. The pairing code and connection details are exchanged through Supabase; a pairing key then goes directly between your devices and is kept only in each browser for that session. Your controls then go directly between your phone and computer, not through our servers. To set up that direct connection, both browsers briefly contact public connection servers run by Google and Cloudflare, which see your IP address.</p>
+
+  <h2>What is public</h2>
+  <p>Your display name and lap times appear on the leaderboard. Your email address is never shown or shared.</p>
+
+  <h2>Who processes it</h2>
+  <p>Data is stored with Supabase (database, sign-in and phone pairing), the site is hosted by Vercel, and analytics are handled by PostHog. Google and Cloudflare connection servers help a paired phone connect. We do not sell your data or use it for advertising.</p>
+
+  <h2>Deleting your data</h2>
+  <p>Email <a href="mailto:hello@builtbydimi.com">hello@builtbydimi.com</a> with your display name and we will delete your account and laps. Signing out of a saved account, or clearing your browser data, removes what is stored on your device.</p>
+
+  <p class="muted"><a href="/">Back to the game</a></p>
+</main>
+</body>
+</html>

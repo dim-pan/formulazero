@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Old Oak Ring",
+  "description": "Narrow and flowing through the trees, with barriers close by.",
+  "theme": "forest",
+  "width": 11,
+  "segments": [
+    { "straight": 471 },
+    { "right": 50, "radius": 200 },
+    { "straight": 93, "climb": 5 },
+    { "left": 65, "radius": 100, "climb": 3 },
+    { "straight": 99 },
+    { "right": 90, "radius": 75, "climb": -4 },
+    { "straight": 57, "climb": -6 },
+    { "right": 85, "radius": 55, "barrier": 14 },
+    { "straight": 131 },
+    { "left": 75, "radius": 65 },
+    { "straight": 64, "climb": 6 },
+    { "right": 120, "radius": 48 },
+    { "straight": 463, "climb": 2 },
+    { "left": 45, "radius": 140 },
+    { "straight": 107, "climb": -6 },
+    { "right": 80, "radius": 60 },
+    { "straight": 231 },
+    { "right": 120, "radius": 105, "bank": 4 }
+  ]
+}

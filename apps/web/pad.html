@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>FormulaZero - Phone controller</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#0a0d12" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/fonts/saira.css" />
+    <link rel="stylesheet" href="/src/pad/pad.css" />
+  </head>
+  <body>
+    <!-- Join: code (from the QR link or typed) and the tap that unlocks motion access on iOS. -->
+    <section id="join" class="screen">
+      <div class="card">
+        <img class="mark" src="/logo.svg" width="1200" height="547" alt="FormulaZero" />
+        <div class="sub">PHONE CONTROLLER</div>
+        <label class="code-label" for="code">Code on your computer's screen</label>
+        <input id="code" class="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" />
+        <button id="connect" class="connect" type="button">Connect</button>
+        <p class="msg" role="status" aria-live="polite"></p>
+        <p class="hint">Open FormulaZero on your computer and choose <b>Phone as Controller</b>. Both on the same Wi-Fi works best.</p>
+      </div>
+    </section>
+
+    <!-- Before the controls: ask for Portrait Orientation Lock, so iOS never re-lays out the page mid-corner. -->
+    <section id="lock" class="screen hidden">
+      <div class="card">
+        <div class="lock-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 6a18 18 0 1 0 17.3 13" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M42.5 9.5l-1.2 9.6-9.4-2.3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="16.5" y="22" width="15" height="12" rx="2.5" fill="currentColor"/><path d="M19.5 22v-3a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+        <div class="lock-title">Lock your screen to portrait</div>
+        <p class="lock-how">Swipe down from the top-right corner and tap <b>Portrait Orientation Lock</b>. The controls then stay put however far you tilt.</p>
+        <p class="lock-android">Android: turn off <b>Auto-rotate</b>.</p>
+        <button id="lock-ok" class="connect" type="button">OK</button>
+        <p class="lock-next">Then hold the phone sideways like a steering wheel.</p>
+      </div>
+    </section>
+
+    <!-- Drive: brake under the left thumb, throttle under the right (slide left into BOOST); buttons along the top. -->
+    <section id="drive" class="screen hidden">
+      <div class="top">
+        <button class="b" data-act="shiftDown" type="button">GEAR −</button>
+        <button class="b" data-act="camera" type="button">CAM</button>
+        <button class="b" data-act="rewind" type="button">REWIND</button>
+        <button class="b" data-act="reset" type="button">RESTART</button>
+        <button class="b" data-act="pause" type="button">PAUSE</button>
+        <button class="b" id="centre" type="button">CENTRE</button>
+        <button class="b" data-act="shiftUp" type="button">GEAR +</button>
+      </div>
+      <div class="zones">
+        <div class="zone steer" aria-label="Steer: slide left and right"><div class="track"><i class="knob"></i></div><span>STEER</span></div>
+        <div class="zone brake" aria-label="Brake"><span>BRAKE</span></div>
+        <div class="mid">
+          <div class="wheel" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><path d="M8 50h84M50 50v42" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="9" fill="currentColor"/></svg></div>
+          <button class="b mode" id="steer-mode" type="button">TILT</button>
+          <div class="state"><div class="state-row"><i></i><span>Connecting</span></div><small></small></div>
+          <div class="boost-badge">BOOST ACTIVE</div>
+        </div>
+        <div class="zone gas" aria-label="Throttle, slide left for boost"><span class="boost-tab">BOOST</span><span class="throttle"><small class="swipe">◀ SWIPE</small>THROTTLE</span></div>
+      </div>
+    </section>
+
+    <script type="module" src="/src/pad/main.ts"></script>
+  </body>
+</html>

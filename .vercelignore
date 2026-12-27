@@ -1,0 +1,7 @@
+# Never upload local-only material (reference photos are copyrighted; caches and secrets stay local)
+refs/
+scripts/.cache/
+dist/
+.env*
+!.env.example
+reports/

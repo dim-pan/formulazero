@@ -1,0 +1,38 @@
+{
+  "name": "formulazero",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @fz/web --",
+    "dev:phone": "npm run dev:phone -w @fz/web --",
+    "build": "npm run typecheck && npm run build -w @fz/web --",
+    "build:patch": "npm run typecheck && npm run build:patch -w @fz/web",
+    "preview": "npm run preview -w @fz/web --",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p .",
+    "test": "vitest run",
+    "check": "npm run typecheck && vitest run",
+    "fit": "vitest run -c scripts/vitest.config.ts --silent=false",
+    "netbench": "npm run netbench -w @fz/server --",
+    "track:fetch": "node scripts/track/fetch.mjs",
+    "track:georef": "node scripts/track/georef.mjs",
+    "track:build": "node scripts/track/build.mjs && node scripts/track/buildings.mjs && node scripts/track/outline.mjs",
+    "announce": "tsx scripts/announce.ts",
+    "tracks": "tsx scripts/tracks.ts",
+    "kit": "esbuild creator-kit/src/fz.ts --bundle --platform=node --format=esm --target=node20 --charset=utf8 --outfile=creator-kit/fz.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "@types/node": "^26.6.6",
+    "geotiff": "^2.1.3",
+    "sharp": "^0.35.5",
+    "tsx": "^4.20.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

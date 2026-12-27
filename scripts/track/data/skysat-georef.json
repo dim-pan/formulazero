@@ -1,0 +1,176 @@
+{
+  "image": "SkySat, Planet Labs, Inc., 22 Apr 2018, CC BY-SA 4.0 (Wikimedia Commons)",
+  "size": [
+    3541,
+    3541
+  ],
+  "affine": [
+    1102.711644,
+    1.247967935,
+    -0.0008616274863,
+    2021.123752,
+    0.0003264134038,
+    1.250181252
+  ],
+  "note": "pixel u = a0 + a1*x + a2*z, v = a3 + a4*x + a5*z; world x east, z south, metres; pixel centres at +0.5",
+  "metresPerPixel": [
+    0.8013,
+    0.7999
+  ],
+  "rotationDeg": 0.015,
+  "shearDeg": 0.025,
+  "residual": {
+    "what": "cross-track offset (m) of the imaged road centre from the aligned OSM centreline",
+    "samples": 1714,
+    "of": 2898,
+    "rms": 0.88,
+    "median": 0.38,
+    "p90": 1.13,
+    "p95": 1.63
+  },
+  "control": [
+    {
+      "name": "start/finish line",
+      "sample": 0,
+      "s": 0,
+      "x": 0.0014112808744530128,
+      "z": 0.00015352908221044856,
+      "pixel": [
+        1102.7,
+        2021.1
+      ],
+      "offset": 0.5,
+      "n": 18
+    },
+    {
+      "name": "first chicane",
+      "sample": 320,
+      "s": 640,
+      "x": 73.79260863405194,
+      "z": -620.496569466634,
+      "pixel": [
+        1195.3,
+        1245.4
+      ],
+      "offset": -0.87,
+      "n": 20
+    },
+    {
+      "name": "long right after the first chicane",
+      "sample": 600,
+      "s": 1200,
+      "x": 174.91078204931017,
+      "z": -1124.997735719377,
+      "pixel": [
+        1322,
+        614.7
+      ],
+      "offset": -1.12,
+      "n": 6
+    },
+    {
+      "name": "second chicane",
+      "sample": 930,
+      "s": 1860,
+      "x": 800.8835572519703,
+      "z": -1264.945437650147,
+      "pixel": [
+        2103.3,
+        440
+      ],
+      "offset": -0.75,
+      "n": 13
+    },
+    {
+      "name": "first of the paired rights",
+      "sample": 1128,
+      "s": 2256,
+      "x": 1163.5591360641595,
+      "z": -1368.928405000334,
+      "pixel": [
+        2556,
+        310.1
+      ],
+      "offset": 0,
+      "n": 2
+    },
+    {
+      "name": "second of the paired rights",
+      "sample": 1290,
+      "s": 2580,
+      "x": 1214.1980738740765,
+      "z": -1057.8286700487113,
+      "pixel": [
+        2618.9,
+        699
+      ],
+      "offset": null,
+      "n": 0
+    },
+    {
+      "name": "straight under the old banking",
+      "sample": 1470,
+      "s": 2940,
+      "x": 903.3215354499492,
+      "z": -877.8480781975829,
+      "pixel": [
+        2230.8,
+        923.9
+      ],
+      "offset": null,
+      "n": 0
+    },
+    {
+      "name": "left-right-left chicane",
+      "sample": 1880,
+      "s": 3760,
+      "x": 358.33651438181374,
+      "z": -306.69247830308984,
+      "pixel": [
+        1550.2,
+        1637.8
+      ],
+      "offset": -0.87,
+      "n": 7
+    },
+    {
+      "name": "back straight",
+      "sample": 2150,
+      "s": 4300,
+      "x": 249.66047902840322,
+      "z": 207.18860697802177,
+      "pixel": [
+        1414.1,
+        2280.2
+      ],
+      "offset": 0.13,
+      "n": 21
+    },
+    {
+      "name": "long final right-hander",
+      "sample": 2414,
+      "s": 4828,
+      "x": 196.13414367400844,
+      "z": 732.3982728181696,
+      "pixel": [
+        1346.8,
+        2936.8
+      ],
+      "offset": 0.5,
+      "n": 21
+    },
+    {
+      "name": "start straight, south end",
+      "sample": 2700,
+      "s": 5400,
+      "x": -36.01492308189302,
+      "z": 394.2896968624695,
+      "pixel": [
+        1057.4,
+        2514
+      ],
+      "offset": 0.25,
+      "n": 21
+    }
+  ]
+}

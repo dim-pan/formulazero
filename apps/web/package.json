@@ -1,0 +1,36 @@
+{
+  "name": "@fz/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:phone": "PAD_HTTPS=1 vite --host",
+    "build": "vite build",
+    "build:patch": "VITE_PATCH=1 VITE_MULTIPLAYER=1 VITE_POSTHOG_KEY= vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "site": "tsx site/build.ts"
+  },
+  "dependencies": {
+    "@fz/net": "*",
+    "@fz/sim": "*",
+    "@supabase/supabase-js": "^2.119.0",
+    "@takram/three-atmosphere": "^0.19.1",
+    "@takram/three-clouds": "^0.7.6",
+    "@takram/three-geospatial-effects": "^0.6.4",
+    "lil-gui": "^0.21.0",
+    "posthog-js": "^1.446.3",
+    "postprocessing": "^6.39.6",
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  }
+}

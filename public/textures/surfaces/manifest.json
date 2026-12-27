@@ -1,0 +1,44 @@
+{
+  "asphalt": {
+    "tile": 2.0,
+    "meanLum": 0.0415,
+    "meanRough": 0.522,
+    "roughness": 0.88
+  },
+  "runoff": {
+    "tile": 2.5,
+    "meanLum": 0.0694,
+    "meanRough": 0.431,
+    "roughness": 0.9
+  },
+  "grass": {
+    "tile": 2.0,
+    "meanLum": 0.126,
+    "meanRough": 0.629,
+    "roughness": 0.92
+  },
+  "gravel": {
+    "tile": 0.85,
+    "meanLum": 0.2583,
+    "meanRough": 0.287,
+    "roughness": 0.93
+  },
+  "paint": {
+    "tile": 2.5,
+    "meanLum": 0.1077,
+    "meanRough": 0.367,
+    "roughness": 0.72
+  },
+  "kerb": {
+    "tile": 1.5,
+    "meanLum": 0.6215,
+    "meanRough": 0.106,
+    "roughness": 0.62
+  },
+  "concrete": {
+    "tile": 3.0,
+    "meanLum": 0.3602,
+    "meanRough": 0.346,
+    "roughness": 0.85
+  }
+}

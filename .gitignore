@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-patch/
+.env
+.env.*
+!.env.example
+.DS_Store
+refs/
+scripts/.cache/
+.vercel
+apps/server/.cache/
+
+# Press kit trailers (a global *.mp4 ignore would drop them)
+!public/press/*.mp4
+
+# Which kit files a player has published
+creator-kit/published.json

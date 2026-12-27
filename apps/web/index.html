@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FormulaZero - Race a hybrid-era race car in your browser</title>
+    <meta name="description" content="Drive a 2026-spec hybrid race car around a legendary Italian circuit, right in your browser. Real physics, energy strategy and a global time-trial leaderboard. Free, no download." />
+    <meta name="theme-color" content="#0a0d12" />
+    <link rel="canonical" href="https://playformula0.com/" />
+    <link rel="alternate" hreflang="en" href="https://playformula0.com/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://playformula0.com/zh/" />
+    <link rel="alternate" hreflang="x-default" href="https://playformula0.com/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Social previews -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FormulaZero" />
+    <meta property="og:url" content="https://playformula0.com/" />
+    <meta property="og:title" content="FormulaZero - Race a hybrid-era race car in your browser" />
+    <meta property="og:description" content="Real physics, energy strategy and a global time-trial leaderboard. Set your fastest lap. Free, no download." />
+    <meta property="og:image" content="https://playformula0.com/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A black and teal hybrid-era race car on the start straight in front of a packed grandstand, with the FormulaZero title" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FormulaZero - Race a hybrid-era race car in your browser" />
+    <meta name="twitter:description" content="Real physics, energy strategy and a global time-trial leaderboard. Set your fastest lap. Free, no download." />
+    <meta name="twitter:image" content="https://playformula0.com/og-image.jpg" />
+    <meta name="twitter:image:alt" content="A black and teal hybrid-era race car on the start straight in front of a packed grandstand, with the FormulaZero title" />
+    <link rel="stylesheet" href="/fonts/saira.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://playformula0.com/#website",
+            "name": "FormulaZero",
+            "alternateName": ["Formula Zero", "playformula0"],
+            "url": "https://playformula0.com/"
+          },
+          {
+            "@type": "VideoGame",
+            "@id": "https://playformula0.com/#game",
+            "name": "FormulaZero",
+            "url": "https://playformula0.com/",
+            "genre": ["Racing", "Racing simulation", "Time trial"],
+            "gamePlatform": "Web browser",
+            "browserRequirements": "Requires JavaScript and WebGL 2",
+            "playMode": ["SinglePlayer", "MultiPlayer"],
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "isPartOf": { "@id": "https://playformula0.com/#website" }
+          }
+        ]
+      }
+    </script>
+    <link rel="stylesheet" href="/src/game/style.css" />
+    <!-- Phones get the landing from the very first frame (no loading screen first). Mirrors isTouchDevice(). -->
+    <script>
+      (function () {
+        try {
+          var force = new URLSearchParams(location.search).get('touch');
+          var phone = force !== null ? force === '1'
+            : matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+          var playing = false;
+          try { playing = sessionStorage.getItem('fs.phonePlayAnyway.v1') === '1'; } catch (e) {}
+          var q = new URLSearchParams(location.search);
+          if (q.get('play') === '1') playing = true; // link from the in-app browser page
+          // The home screen comes first instead (it asks phones once they pick a track). Mirrors homeFirst in main.ts.
+          var flag = '%VITE_HOME_SCREEN%';
+          var homeOn = !(flag === '0' || flag === 'false') || q.has('home');
+          var special = q.get('map') === 'pad' || q.has('trailer'); // these keep the old phone landing
+          var home = homeOn && !q.get('mode') && !special; // an invite (?room=) opens the menu at its race room
+          // Phones on a direct link (or invite) get the laptop note over the same backdrop (main.ts linkNote), not the old landing.
+          var linkNote = phone && !playing && homeOn && !home && !special;
+          // Winter holiday look, 1 December to 6 January (?season=winter or off to override); home.ts reads the class.
+          var now = new Date(), season = q.get('season');
+          if (season ? season === 'winter' : now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6)) document.documentElement.classList.add('winter');
+          if (home || linkNote) document.documentElement.classList.add('home-first'); // the loader shows the home's backdrop
+          if (phone && !playing && !home && !linkNote) document.documentElement.classList.add('phone-first');
+          // The loading screen shows the linked track's photo (TRACK_ART in homeArt.ts); main.ts sets it after the menu.
+          if (!home && !linkNote) {
+            var map = q.get('map') || 'brianza-park';
+            var bg = /^(brianza-park|dois-lagos|pearl-marina|goldstone|eau-bleue|sandia-park|bergspiel)$/.test(map) ? '/home/' + map + '.webp' : '/loader-bg.webp', pre = document.createElement('link');
+            document.documentElement.style.setProperty('--ld-bg', 'url(' + bg + ')');
+            pre.rel = 'preload'; pre.as = 'image'; pre.href = bg; pre.fetchPriority = 'high';
+            document.head.appendChild(pre);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <!-- The logo, drawn wherever a page uses #fz-logo (also public/logo.svg). -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="fz-logo" viewBox="0 0 1200 547" fill="currentColor" fill-rule="evenodd"><path d="M1037 546L1017 546.5L1002 545.3L984 542.2L970 538.4L956 533.3L941 526.3L926 517.4L911 506.3L899 495.3L887.6 483L877.8 470L868.6 455L860.9 439L854.7 422L849.8 402L847.6 386L847 370L847.8 353L850.7 334L854.6 319L860.8 302L869.6 284L877.7 271L887.5 258L900 244.5L912 233.8L927 222.8L941 214.6L958 206.7L976 200.7L993 196.8L1010 194.7L1029 194.4L1046 195.7L1063 198.8L1077 202.7L1093 208.7L1111 217.7L1125 226.7L1138 236.8L1152 250.4L1161.3 261L1167.3 269L1173.2 278L1181.4 293L1188.3 309L1194.2 328L1197.2 343L1199.2 361L1199.2 379L1197.4 397L1194.1 413L1189.3 429L1182.3 446L1174.3 461L1164.2 476L1156.1 486L1143.5 499L1133 508.1L1119 518.2L1103 527.4L1088 534.2L1070 540.2L1052 544.2ZM887.2 546L886 546.5L751 546.2L684.3 422L683 420.6L681 420.6L680.1 421L679.9 422L679.9 546L679 546.5L566 546.4L565.6 546L565.6 262L565.5 195L566 194.4L718 194.4L732 194.7L745 195.8L770 199.7L788 204.7L798 208.8L806 212.7L816 218.8L825 225.7L834.4 235L841.4 244L845.3 250L849.3 257L852.3 264L855.3 273L857.1 281L850.8 294L846.7 304L842.6 316L839.7 327L837.8 336L835.7 350L834.8 363L834.7 377L834.3 378L828 384.3L818 392.4L812 396.4L800 402.7L798.3 404ZM553.3 546L552 546.5L304 546.5L302.5 546L302.4 195L303 194.4L304 194.4L544 194.4L544.8 195L544.7 207L544.7 292L544 292.7L415 292.7L413.8 294L413.8 322L415 323.2L536 323.2L536.7 324L536.7 414L536.4 415L415 415.3L413.8 416L413.8 447L415 448L552 448L553 448.4L553.3 449ZM290.2 546L289 546.5L0 546.5L-0.5 546L-0.2 447L130.8 293L130 292.4L6 292.4L5.1 292L4.9 195L6 194.4L13 194.4L285 194.4L286.2 195L285.9 280L146.4 445L147 445.5L289 445.5L290 445.9ZM1109 488.2L1120 479.4L1133.2 466L1143.3 453L1147.2 447L1153.4 436L1160.3 420L1165.3 403L1168.3 385L1168.9 369L1168.2 355L1166.4 343L1164.4 334L1159.2 318L1155.4 309L1150.3 299L1144.1 289L1138.3 281L1127.8 269L1118 259.7L1109 252.6L1108 252.2L1106.4 254L1102.7 259L1102.7 260L1109 264.8L1116 270.9L1128.3 284L1138.4 298L1146.1 312L1152.2 327L1156.3 342L1158.3 354L1159.3 369L1158.3 387L1156.3 399L1153.4 410L1148.3 424L1143.5 434L1138.3 443L1128.1 457L1115.8 470L1102.6 481L1107.4 488L1108 488.6ZM939 488.1L943.4 482L943.7 481L929.4 469L920.7 460L915.7 454L906.8 441L901.8 432L897.6 423L892.6 409L889.9 398L887.7 384L887.1 370L887.7 357L889.8 343L893.8 328L898.8 315L906.7 300L912.6 291L918.9 283L930.3 271L943.6 260L943.5 259L939.3 253L938 252.3L926 261.7L913.8 274L905.7 284L901.6 290L892.9 305L888.7 314L885.6 322L880.8 339L878.8 350L877.8 359L877.4 371L877.7 381L878.7 390L881.8 406L886.8 422L894.5 439L903.7 454L914.9 468L924 477.2L931 483.3L938 488.6ZM1037 484L1048 482.2L1059 479.2L1069 475.4L1081 469.3L1090 463.4L1098 457.1L1106.5 449L1113.3 441L1120.4 431L1124.4 424L1130.3 411L1133.3 402L1136.2 389L1137.3 380L1137.6 369L1137.2 359L1135.3 347L1132.1 335L1128.3 325L1122.3 313L1117.2 305L1110.2 296L1102 287.4L1093 279.6L1083 272.7L1074 267.8L1065 263.8L1053 259.8L1044 257.8L1035 256.5L1023 255.9L1010 256.6L998 258.7L987 261.7L979 264.7L967 270.6L956 277.7L948 284L940.6 291L932.8 300L925.8 310L920.8 319L916.7 328L912.7 340L909.8 354L908.8 364L908.7 376L909.7 386L911.7 397L914.6 407L917.6 415L923.6 427L928.6 435L934.6 443L941.8 451L951 459.3L962 467.2L971 472.4L982 477.3L991 480.3L999 482.3L1011 484.3L1024 484.8ZM1031.1 474L1020 474.3L1009 473.4L998 471.3L991 469.3L983 466.3L973 461.4L966 457.2L958 451.4L949.8 444L942.5 436L936.6 428L931.8 420L927.9 412L923.8 401L921.7 393L919.7 381L919.3 370L919.8 359L921.6 348L923.7 340L927.8 329L931.7 321L937.8 311L944.9 302L953 293.7L959 288.6L967 282.9L976 277.7L985 273.7L997 269.8L1007 267.7L1015 266.8L1028 266.6L1039 267.7L1049 269.7L1056 271.8L1064 274.8L1074 279.7L1082 284.7L1090 290.8L1097 297.3L1103.1 304L1109.2 312L1115.2 322L1119.4 331L1122.3 339L1125.1 350L1126.5 359L1127.2 370L1126.4 383L1124.2 395L1122.2 402L1118.4 412L1113.4 422L1108.4 430L1102.1 438L1095 445.5L1087 452.4L1079 458.1L1070 463.2L1061 467.2L1052 470.3L1044 472.3ZM1027 400.1L1034 398.4L1038 396.4L1042.8 393L1047.4 388L1050.4 383L1052.2 378L1053.1 372L1053 368L1052.2 363L1050.4 358L1048.3 354L1043 347.9L1037 343.8L1032 341.7L1028 340.8L1020 340.7L1014 341.8L1008 344.6L1003.3 348L998.7 353L995.8 358L993.8 364L993.3 369L993.6 375L994.7 380L997.6 386L1001 390.6L1005 394.3L1010 397.3L1015 399.3L1021 400.3ZM1023.7 388L1018 387.3L1014 385.5L1011 383.2L1007.7 379L1006.8 377L1005.6 372L1005.7 368L1006.7 364L1009.7 359L1012 356.7L1015 354.7L1018 353.5L1022 352.8L1025 352.8L1029 353.7L1034.6 357L1037.4 360L1039.2 363L1040.3 366L1040.7 369L1040.2 375L1039.1 378L1036.4 382L1034 384.3L1031 386.2L1028 387.4ZM704 343L715 342.2L720 341.3L726 339.3L730 337.3L734.6 334L739.4 329L741.3 326L743.2 320L743.6 314L743.2 307L741.4 301L738.1 296L733.7 292L730 290L723 287.6L717 286.8L709 286.4L680 286.4L679 287L678.9 342L680 343ZM801.7 183L786 183.5L771 182.3L758 179.3L746 174.4L740 171.1L733 166.1L724.7 158L719.6 151L716.7 146L713.8 139L710.7 128L709.7 122L709 112L708.9 6L709.3 5L710 4.6L766 4.6L767.2 5L767.7 109L768.9 115L771.6 121L775 125.2L780 128.4L786 130.2L790 130.5L795 130.2L801 128.5L805 126L808 123L811.1 118L812.2 115L813.3 110L813.6 106L813.7 5L815 4.6L871 4.6L871.6 5L871.8 110L871.5 118L869.3 131L866.3 140L862.3 148L855.3 158L849 164.2L841 170.1L832 175.2L821 179.4L814 181.3ZM231.3 183L223 183.5L210 183.3L201 182.1L192 180.3L177 175.3L165 169.1L158 164.3L152 159.4L144.7 152L138.6 144L133.8 136L127.8 122L125.8 115L123.8 104L123 91L123.2 86L123.7 78L125.7 67L128.7 57L130.7 52L136.7 41L141.7 34L147 28L155 20.7L165 13.7L171 10.5L177 7.7L189 3.7L198 1.6L209 0.3L216 -0.3L226 -0.1L236 0.8L247 2.9L254 4.8L264 8.6L272.9 13L279 16.7L286 22L292.5 28L299.3 36L303.3 42L308.3 51L311.1 58L313.3 65L315.3 75L316.3 84L316.4 96L315.4 106L314.2 113L312.4 120L308.2 131L303.4 140L297.1 149L292 154.9L285 161.4L280 165.3L270.9 171L260 176.2L251 179.3L243 181.3ZM1199.2 178L1198 178.6L1136 178.6L1134.7 176L1127.3 155L1126 153.2L1072 153.1L1070.9 154L1063.3 177L1062 178.6L1002 178.6L1001 178L1042.7 72L1069.4 5L1070 4.6L1131 4.7L1132 6L1133.2 9ZM994.6 178L994 178.6L879 178.6L877.9 178L878 5.6L879 4.6L936 4.6L936.6 5L936.9 128L938 128.5L994 128.5L994.5 129L994.6 130ZM702.9 178L702 178.6L647 178.6L646.2 178L647.7 85L647.7 82L647 80.7L645.8 82L614.2 178L613 178.6L574 178.6L573 178.5L572.5 178L541.3 82L540 80.4L539.5 81L539.7 95L542.2 178L541 178.6L488 178.5L487.6 178L487.6 111L487.5 6L488 4.8L563 4.6L564 5L594.6 96L596 98.4L597.2 97L624 5L625 4.6L702 4.6L702.6 5L702.9 6ZM481.2 178L479 178.6L415 178.6L414 178.2L383.3 121L381 117.1L380 116.5L379.2 117L379.2 118L379 178.2L378 178.6L323 178.5L322.5 178L322.5 37L322.5 6L323 4.7L399 4.6L414 5.7L429 8.8L437 11.7L446 16.7L452 21.5L459.3 30L463.3 37L465.4 43L467.4 54L467.3 69L466.1 75L464.3 81L461.4 87L457.3 93L450 100.4L443 105.2L438 107.7L437.6 108L437.7 109ZM57 178L56 178.6L0 178.6L-0.5 178L-0.4 5L0 4.6L112 4.6L116 4.6L116.6 5L116.9 6L116.9 53L116 53.6L58 53.6L56.9 54L56.7 71L57.8 72L109 72L109.8 73L109.8 119L109 119.7L58 119.7L57.4 120L57 121ZM225 129.1L232 127.3L239 123.3L244 118.9L248.4 113L251.3 107L253.2 100L254 91L253.3 82L251.3 75L248.5 69L245.5 65L240 59.9L235 56.8L229 54.6L223 53.5L215 53.7L207 55.6L201 58.6L195.5 63L190.7 69L187.9 75L185.8 83L185.3 90L185.7 98L187.6 106L190.8 113L195 118.8L200 123.3L205 126.3L210 128.2L217 129.4ZM1113 108.3L1113.2 107L1100.2 67L1100 66.7L1098.9 67L1096 76.2L1085.5 108L1087 108.4ZM393 78.2L399 77.2L402 76.2L405 74.4L408.5 71L410.4 66L410.2 60L409.2 57L408 55.4L405 52.6L403 51.7L400 50.8L396 50.4L380 50.2L379 50.3L378.5 51L378.8 78Z"/></symbol></svg>
+    <!-- Phone landing: static so it paints instantly; src/game/phoneLanding.ts wires the buttons and live data. -->
+    <div id="phone-landing" class="phone-landing">
+      <div class="pl-card">
+        <div class="pl-mark"><svg class="fz-logo" viewBox="0 0 1200 547" role="img" aria-label="FormulaZero"><use href="#fz-logo"/></svg></div>
+        <div class="pl-sub"><strong>Plays best on a laptop</strong><span>Built for keyboard or controller</span></div>
+        <div class="pl-online hidden"><i></i><span></span></div>
+        <div class="pl-send-wrap"><button class="pl-send" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Send to my laptop</span></button></div>
+        <button class="pl-play" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><span>Play on phone</span></button>
+        <a class="pl-pad" href="/pad.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="19" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="12" r="1" fill="currentColor"/></svg><span>Use this phone as a controller</span></a>
+        <div class="pl-board loading"><div class="pl-board-head"><span>LEADERBOARD</span><small></small></div><div class="pl-spin" role="status" aria-label="Loading leaderboard"></div><ol></ol></div>
+        <a class="pl-legal" href="/privacy.html">Privacy</a>
+      </div>
+    </div>
+    <!-- Loading screen: inline so it shows instantly, before the game code downloads. -->
+    <div id="loader" role="status" aria-live="polite">
+      <style>
+        #loader { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #05070a;
+          background-image: linear-gradient(rgba(5, 7, 10, 0.6), rgba(5, 7, 10, 0) 26%, rgba(5, 7, 10, 0) 45%, rgba(5, 7, 10, 0.9)), var(--ld-bg, url('/loader-bg.webp'));
+          background-size: cover; background-position: center;
+          font-family: 'Saira Semi Condensed', 'Saira Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #eef2f5; transition: opacity 0.6s ease; }
+        #loader.ld-done { opacity: 0; pointer-events: none; }
+        #loader .fz-logo { display: block; height: 100%; width: auto; }
+        /* Like a home screen tile: the track's photo, its name in the corner, the progress along the bottom edge. */
+        #loader .ld-card { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 clamp(20px, 3vw, 40px) 34px; }
+        #loader .ld-sub { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; color: #00c2b8; }
+        #loader .ld-title { min-height: 1em; margin-top: 6px; font-size: clamp(38px, 6vw, 76px); font-weight: 700; line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; overflow-wrap: anywhere; }
+        #loader .ld-status { margin-top: 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(238, 242, 245, 0.8); font-variant-numeric: tabular-nums; }
+        #loader .ld-about { max-width: 460px; margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: rgba(238, 242, 245, 0.6); }
+        #loader .ld-track { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+        #loader .ld-fill { height: 100%; background: #00c2b8; transform: scaleX(0); transform-origin: left; transition: transform 0.35s ease; }
+        #loader.ld-failed .ld-track, #loader.ld-failed .ld-title:empty { display: none; }
+        #loader .ld-home { display: inline-block; margin-top: 14px; padding: 10px 22px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; color: #05070a; background: #00c2b8; }
+        #loader.ld-failed .ld-status { max-width: 560px; font-size: 17px; line-height: 1.5; letter-spacing: 0.02em; text-transform: none; color: #eef2f5; }
+        #loader .ld-legal { position: absolute; bottom: 34px; right: clamp(20px, 3vw, 40px); }
+        #loader .ld-legal a { font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; text-decoration: none; color: rgba(238, 242, 245, 0.55); }
+        /* Home screen first: only its blurred backdrop and a spinner until the menu is up (an error still shows the card). */
+        html.home-first #loader { background-image: none; }
+        html.home-first #loader::before { content: ''; position: fixed; inset: 0; z-index: -1;
+          background: linear-gradient(rgba(5, 7, 10, 0.55), rgba(5, 7, 10, 0.72)), var(--home-bg, url('/home/background-blur.webp')) 60% 40% / cover no-repeat; }
+        html.home-first #loader:not(.ld-failed) .ld-card, html.home-first #loader .ld-legal { display: none; }
+        html.home-first #loader:not(.ld-failed)::after { content: ''; width: 34px; height: 34px; border-radius: 50%;
+          border: 3px solid rgba(255, 255, 255, 0.16); border-top-color: #00c2b8; animation: ld-spin 0.8s linear infinite; }
+        @keyframes ld-spin { to { transform: rotate(360deg); } }
+        /* Its logo sits exactly where the home screen's does (style.css .home-mark), so nothing moves when the menu appears. */
+        #loader .ld-home-mark { position: absolute; top: 18px; left: clamp(20px, 3vw, 40px); height: 48px; }
+        @media (max-width: 640px) {
+          #loader .ld-home-mark { top: 18px; left: clamp(20px, 5vw, 80px); height: 36px; }
+          #loader .ld-legal { top: 28px; bottom: auto; }
+        }
+        @media (max-height: 600px) and (min-width: 641px) {
+          #loader .ld-home-mark { top: 12px; left: max(clamp(14px, 3vw, 40px), calc(50vw - 520px)); height: 30px; }
+          #loader .ld-card { padding-bottom: 22px; }
+          #loader .ld-about { display: none; }
+          #loader .ld-legal { bottom: 22px; }
+        }
+        @media (max-height: 600px) and (min-width: 641px) and (max-width: 760px) { #loader .ld-home-mark { height: 27px; } }
+      </style>
+      <div class="ld-home-mark" aria-hidden="true"><svg class="fz-logo" viewBox="0 0 1200 547" role="img" aria-label="FormulaZero"><use href="#fz-logo"/></svg></div>
+      <div class="ld-card">
+        <div class="ld-sub">TIME TRIAL</div>
+        <div class="ld-title"></div>
+        <div class="ld-status">Loading</div>
+        <div class="ld-track"><div class="ld-fill"></div></div>
+        <p class="ld-about">A free browser racing game: drive a hybrid race car against the clock and post your lap to a global leaderboard.</p>
+      </div>
+      <div class="ld-legal"><a href="/privacy.html">Privacy</a></div>
+    </div>
+    <noscript>
+      <p>FormulaZero is a free browser racing game. Drive a hybrid race car with real physics and energy strategy, set a lap time and post it to a global time-trial leaderboard. It needs JavaScript and WebGL.</p>
+      <p><a href="/privacy.html">Privacy policy</a></p>
+    </noscript>
+    <div id="hud"></div>
+    <script type="module" src="/src/game/main.ts"></script>
+  </body>
+</html>

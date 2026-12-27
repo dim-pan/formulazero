@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "name": "Dune Circuit",
+  "description": "Wide and fast, with big stops at the end of long straights.",
+  "theme": "desert",
+  "width": 15,
+  "segments": [
+    { "straight": 843 },
+    { "right": 95, "radius": 32, "width": 16 },
+    { "straight": 92 },
+    { "left": 50, "radius": 60 },
+    { "straight": 160 },
+    { "right": 60, "radius": 45 },
+    { "left": 60, "radius": 45 },
+    { "straight": 179 },
+    { "right": 125, "radius": 85, "bank": 5 },
+    { "straight": 769 },
+    { "right": 90, "radius": 40 },
+    { "straight": 438 },
+    { "left": 70, "radius": 110 },
+    { "straight": 217 },
+    { "right": 80, "radius": 60 },
+    { "right": 90, "radius": 130 }
+  ]
+}

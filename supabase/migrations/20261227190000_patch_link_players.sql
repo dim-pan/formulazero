@@ -1,0 +1,71 @@
+-- Linking a patch.gg account to an existing player, from their profile on our site (patch-session function).
+
+-- Whether an account exists only on patch: made there, with no other way to sign in.
+create function public.patch_only(p_user uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.users u where u.id = p_user and u.email like 'patch-%@players.invalid')
+    and not exists (select 1 from auth.identities i where i.user_id = p_user and i.provider <> 'email')
+$$;
+revoke all on function public.patch_only from public, anon, authenticated;
+grant execute on function public.patch_only to service_role;
+
+-- The patch player linked to whoever asks, or null.
+create function public.my_patch_link() returns text language sql stable security definer set search_path = '' as $$
+  select player_id from public.patch_links where user_id = auth.uid()
+$$;
+revoke all on function public.my_patch_link from public, anon;
+grant execute on function public.my_patch_link to authenticated;
+
+-- Links p_player to p_user. Answers what it did, or with p_confirm false what it would do:
+-- 'free' (links), 'merge' (also moves the laps of the player made on patch), 'linked' (already so),
+-- 'taken' (linked to another real account), 'other' (this account has another patch account).
+-- Merging: laps and daily bests move, the faster one counts. The old player leaves the boards; their rating is not carried over.
+create function public.link_patch_player(p_player text, p_user uuid, p_confirm boolean, p_merge boolean)
+returns json language plpgsql security definer set search_path = '' as $$
+declare
+  old uuid;
+  old_name text;
+  n int := 0;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('patch_link:' || p_player, 0));
+  select l.user_id into old from public.patch_links l where l.player_id = p_player for update;
+  if old = p_user then return json_build_object('state', 'linked'); end if;
+  if exists (select 1 from public.patch_links l where l.user_id = p_user) then return json_build_object('state', 'other'); end if;
+  if old is null then
+    if p_confirm then insert into public.patch_links (player_id, user_id) values (p_player, p_user); end if;
+    return json_build_object('state', 'free', 'done', p_confirm);
+  end if;
+  if not public.patch_only(old) then return json_build_object('state', 'taken'); end if;
+
+  select count(*) into n from public.laps l where l.user_id = old and l.status = 'accepted';
+  if not (p_confirm and p_merge) then return json_build_object('state', 'merge', 'laps', n, 'done', false); end if;
+
+  update public.patch_links set user_id = p_user, created_at = now() where player_id = p_player;
+  select p.display_name into old_name from public.profiles p where p.id = old for update;
+  if old_name is not null then
+    -- A player who never chose a name takes the one from patch (names are unique, so the old one lets go first).
+    if not exists (select 1 from public.profiles p where p.id = p_user) then
+      update public.profiles set display_name = left('x' || replace(gen_random_uuid()::text, '-', ''), 16) where id = old;
+      insert into public.profiles (id, display_name) values (p_user, old_name);
+    end if;
+    update public.laps set user_id = p_user where user_id = old;
+    insert into public.best_laps (track, sim_version, user_id, lap_id, time_ms, sectors_ms, device, created_at)
+      select track, sim_version, p_user, lap_id, time_ms, sectors_ms, device, created_at from public.best_laps where user_id = old
+      on conflict (track, sim_version, user_id) do update
+        set lap_id = excluded.lap_id, time_ms = excluded.time_ms, sectors_ms = excluded.sectors_ms, device = excluded.device, created_at = excluded.created_at
+        where excluded.time_ms < public.best_laps.time_ms;
+    insert into public.best_laps_by_input (track, sim_version, input, user_id, lap_id, time_ms, device, created_at)
+      select track, sim_version, input, p_user, lap_id, time_ms, device, created_at from public.best_laps_by_input where user_id = old
+      on conflict (track, sim_version, input, user_id) do update
+        set lap_id = excluded.lap_id, time_ms = excluded.time_ms, device = excluded.device, created_at = excluded.created_at
+        where excluded.time_ms < public.best_laps_by_input.time_ms;
+    insert into public.daily_best (day, user_id, track, sim_version, lap_id, time_ms, device, created_at)
+      select day, p_user, track, sim_version, lap_id, time_ms, device, created_at from public.daily_best where user_id = old
+      on conflict (day, user_id) do update
+        set track = excluded.track, sim_version = excluded.sim_version, lap_id = excluded.lap_id, time_ms = excluded.time_ms, device = excluded.device, created_at = excluded.created_at
+        where excluded.time_ms < public.daily_best.time_ms;
+    delete from public.profiles where id = old; -- off every board, and the name is free again
+  end if;
+  return json_build_object('state', 'merge', 'laps', n, 'done', true);
+end $$;
+revoke all on function public.link_patch_player from public, anon, authenticated;
+grant execute on function public.link_patch_player to service_role;

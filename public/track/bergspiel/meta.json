@@ -1,0 +1,14 @@
+{
+  "originLat": 47.2200148,
+  "originLon": 14.7651982,
+  "originHeightMsl": 677.29,
+  "originHeight": 725.29,
+  "geoidUndulation": 48,
+  "gridConvergenceDeg": -0.1723,
+  "trueNorthWorld": [
+    0.003008,
+    0,
+    -0.999995
+  ],
+  "frame": "x east (UTM 33N grid), y up, z south, metres; origin = start/finish line on the centreline at y = 0"
+}

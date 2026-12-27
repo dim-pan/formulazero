@@ -1,0 +1,26 @@
+# Multiplayer accuracy: the net bench's guard-rail tests and its quick table, on every PR that touches the netcode.
+name: netbench
+
+on:
+  pull_request:
+    paths: ['packages/net/**', 'packages/sim/**', 'apps/server/**', 'apps/web/src/game/multiplayer/**', 'public/track/**', 'package.json', 'package-lock.json', 'vitest.config.ts', 'vitest.setup.ts', '.github/workflows/netbench.yml']
+  push:
+    branches: [main]
+    paths: ['packages/net/**', 'packages/sim/**', 'apps/server/**', 'apps/web/src/game/multiplayer/**', 'public/track/**', 'package.json', 'package-lock.json', 'vitest.config.ts', 'vitest.setup.ts']
+
+jobs:
+  netbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck -w @fz/net -w @fz/server -w @fz/web
+      - run: npx vitest run --project net --project server
+        env:
+          NETBENCH: '1'
+      - run: npm run netbench -- --quick | tee -a "$GITHUB_STEP_SUMMARY"

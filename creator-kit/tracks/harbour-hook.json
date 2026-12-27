@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Harbour Hook",
+  "description": "Two long blasts joined by a hairpin and a fast sweep home.",
+  "theme": "meadow",
+  "width": 13,
+  "segments": [
+    { "straight": 642 },
+    { "right": 75, "radius": 45 },
+    { "straight": 168 },
+    { "left": 60, "radius": 90, "climb": 6 },
+    { "straight": 310, "climb": 8 },
+    { "right": 165, "radius": 24, "runoff": "gravel" },
+    { "straight": 454, "climb": -6 },
+    { "left": 45, "radius": 160 },
+    { "straight": 216 },
+    { "right": 110, "radius": 70, "climb": -8 },
+    { "straight": 244 },
+    { "left": 35, "radius": 120 },
+    { "straight": 180 },
+    { "right": 150, "radius": 110, "bank": 4 }
+  ]
+}

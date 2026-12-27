@@ -1,0 +1,92 @@
+/* Stand-in until the web font loads: a narrowed Arial so text keeps its width and nothing shifts. */
+@font-face { font-family: 'Saira Fallback'; src: local('Arial'), local('Helvetica'), local('Roboto'); size-adjust: 86%; }
+
+:root {
+  --text: #eef2f5;
+  --dim: rgba(238, 242, 245, 0.55);
+  --accent: #00c2b8;
+  --ok: #2ee86b;
+  --bad: #ff5a5a;
+  --boost: #4da3ff;
+  --edge: rgba(255, 255, 255, 0.3);
+  --font: 'Saira Semi Condensed', 'Saira Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05070a; color: var(--text); font-family: var(--font);
+  touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { font: 700 13px var(--font); letter-spacing: 0.12em; color: var(--text); -webkit-tap-highlight-color: transparent; touch-action: none; }
+.hidden { display: none !important; }
+.screen { position: fixed; inset: 0; padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+
+/* Join */
+#join { display: grid; place-items: center; overflow-y: auto; touch-action: auto;
+  background: radial-gradient(ellipse at 50% 30%, rgba(0, 194, 184, 0.12), transparent 60%), #05070a; }
+.card { width: min(360px, 100%); text-align: center; }
+.mark { display: block; width: auto; height: 72px; margin: 0 auto; }
+.sub { margin-top: 6px; font-size: 12px; letter-spacing: 0.26em; color: var(--dim); }
+.code-label { display: block; margin-top: 22px; font-size: 13px; color: var(--dim); }
+.code { margin-top: 8px; width: 100%; padding: 10px; border-radius: 10px; border: 1.5px solid var(--edge); background: rgba(255, 255, 255, 0.05);
+  color: var(--text); font: 700 30px var(--font); letter-spacing: 0.3em; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: auto; }
+.code:focus { outline: none; border-color: var(--accent); }
+.connect { margin-top: 14px; width: 100%; padding: 15px; border: 0; border-radius: 12px; background: var(--accent); color: #031614; font-size: 18px; touch-action: auto; }
+.connect:disabled { opacity: 0.5; }
+.msg { min-height: 1.4em; margin: 12px 0 0; font-size: 14px; color: var(--bad); }
+.hint { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--dim); }
+
+/* Drive */
+#drive { display: flex; flex-direction: column; gap: 10px; }
+.top { display: flex; gap: 6px; justify-content: space-between; }
+.b { flex: 1; padding: 10px 4px; border-radius: 10px; border: 1.5px solid var(--edge); background: rgba(255, 255, 255, 0.04); font-size: 11px; }
+.b.down { background: rgba(0, 194, 184, 0.45); border-color: var(--accent); }
+.zones { flex: 1; display: grid; gap: 10px; min-height: 0; }
+body.tilt .zones { grid-template-columns: 1fr 0.55fr 1fr; grid-template-areas: 'brake mid gas'; }
+body.slide .zones { grid-template-columns: 1.15fr minmax(88px, 0.45fr) 1fr 1fr; grid-template-areas: 'steer mid brake gas'; }
+body.slide .zone { font-size: 13px; letter-spacing: 0.1em; }
+body.tilt .steer, body.slide #centre { display: none; } /* recentring only applies to tilt */
+.zone { display: grid; place-items: center; border-radius: 18px; border: 1.5px solid var(--edge); background: rgba(255, 255, 255, 0.04);
+  font-weight: 700; font-size: 15px; letter-spacing: 0.16em; color: var(--dim); }
+.brake { grid-area: brake; }
+.gas { grid-area: gas; }
+.steer { grid-area: steer; align-content: center; gap: 12px; padding: 0 14px; }
+.brake.down { background: rgba(255, 90, 90, 0.4); border-color: var(--bad); color: var(--text); }
+.gas.down { background: rgba(46, 232, 107, 0.4); border-color: var(--ok); color: var(--text); }
+.track { position: relative; width: 100%; height: 54px; border-radius: 27px; background: rgba(8, 10, 14, 0.5); border: 1.5px solid var(--edge); }
+.knob { position: absolute; left: calc(50% - 22px); top: 3.5px; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 194, 184, 0.85); }
+.mid { grid-area: mid; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.wheel { width: min(100%, 22vh); aspect-ratio: 1; color: var(--accent); transition: transform 40ms linear; }
+.wheel svg { display: block; width: 100%; height: 100%; }
+body.slide .wheel { color: var(--dim); }
+.mode { flex: 0 0 auto; width: 100%; max-width: 120px; padding: 8px 4px; font-size: 11px; }
+.mode::after { content: ' ⇄'; color: var(--dim); }
+.state { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: var(--dim); text-align: center; }
+.state-row { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; line-height: 1.25; }
+.state small { font-size: 11px; font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.state i { flex: 0 0 8px; height: 8px; border-radius: 50%; background: #ffd23f; }
+.state.ok i { background: var(--ok); }
+.state.bad i { background: var(--bad); }
+/* Throttle with a BOOST tab on its inner edge: slide the thumb left into it */
+.gas { display: grid; grid-template-columns: minmax(52px, 34%) minmax(0, 1fr); place-items: stretch; overflow: hidden; }
+.gas > span { display: grid; place-items: center; }
+.boost-tab { border-right: 1.5px solid rgba(77, 163, 255, 0.6); background: rgba(77, 163, 255, 0.08); color: rgba(238, 242, 245, 0.7); font-size: 13px; }
+.throttle { position: relative; }
+.swipe { position: absolute; left: 10px; top: 10px; font-size: 10px; letter-spacing: 0.14em; color: var(--dim); }
+body.boosting .boost-tab { background: rgba(77, 163, 255, 0.6); color: #fff; }
+/* Boost indicators the thumb does not cover: BOOST ACTIVE in the middle and a blue screen-edge glow */
+.boost-badge { font-weight: 800; font-size: 13px; letter-spacing: 0.14em; color: #fff; text-shadow: 0 0 10px rgba(77, 163, 255, 1);
+  opacity: 0; transition: opacity 0.12s; white-space: nowrap; }
+body.boosting .boost-badge { opacity: 1; }
+#drive::after { content: ''; position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s;
+  box-shadow: inset 0 0 60px rgba(77, 163, 255, 0.55), inset 0 0 0 3px rgba(77, 163, 255, 0.7); }
+body.boosting #drive::after { opacity: 1; }
+
+/* Lock screen */
+#lock { display: grid; place-items: center; overflow-y: auto; touch-action: auto; }
+.lock-icon { width: 64px; height: 64px; margin: 0 auto 14px; color: var(--accent); }
+.lock-icon svg { display: block; width: 100%; height: 100%; }
+.lock-title { font-weight: 700; font-size: 24px; line-height: 1.2; }
+.lock-how { margin: 12px 0 0; font-size: 15px; line-height: 1.5; color: var(--text); }
+.lock-android { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+.lock-next { margin: 12px 0 0; font-size: 13px; color: var(--dim); }
+
+/* Controls drawn landscape inside a portrait page (sized and rotated in main.ts) */
+#drive.rotated { padding: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom)); transform-origin: 50% 50%; }

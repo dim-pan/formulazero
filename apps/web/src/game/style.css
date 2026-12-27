@@ -1,0 +1,1863 @@
+/* Stand-in until the web font loads: a narrowed Arial so text keeps its width and nothing shifts. */
+@font-face { font-family: 'Saira Fallback'; src: local('Arial'), local('Helvetica'), local('Roboto'); size-adjust: 86%; }
+
+:root {
+  --panel: rgba(8, 10, 14, 0.78);
+  --panel-edge: rgba(255, 255, 255, 0.08);
+  --text: #eef2f5;
+  --dim: rgba(238, 242, 245, 0.55);
+  --accent: #00c2b8;
+  --pb: #b14cff; /* all-time personal best */
+  --sb: #2ee86b; /* session best */
+  --slow: #ffd23f;
+  --behind: #ff5a5a;
+  --harvest: #4da3ff;
+  --font: 'Saira Semi Condensed', 'Saira Fallback', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--text); font-family: var(--font); }
+#view { display: block; width: 100vw; height: 100vh; }
+#hud { position: fixed; inset: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+/* U hides the overlays for a clean view; the pause notice still shows. */
+body.hud-off #hud > :not(.paused) { display: none !important; }
+/* In-game panels and buttons share the home screen's look: square, borderless and dark, uppercase labels, accent fills. */
+.panel { position: absolute; background: rgba(10, 14, 20, 0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.hidden { display: none !important; }
+
+/* Session, top-left */
+.session-col { position: absolute; z-index: 6; left: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.session { position: relative; z-index: 1; padding: 12px 14px 14px; width: 280px; } /* its track menu floats over the buttons below; buttons wrap, clear of the start lights */
+.mode-title { font-weight: 700; font-size: 12px; letter-spacing: 0.2em; color: var(--accent); }
+/* Home button with the mode label beside it. */
+.session-head { display: flex; align-items: center; gap: 10px; margin: -4px 0 4px -6px; }
+.session-head .home-btn { margin: 0; padding: 5px 10px 5px 8px; gap: 6px; }
+.session-head .home-btn svg { width: 14px; height: 14px; }
+.track-name { margin-top: 2px; font-weight: 700; font-size: 20px; white-space: nowrap; line-height: 1.15; letter-spacing: 0.01em; text-transform: uppercase; }
+.track-name.picker { position: relative; display: flex; width: fit-content; } /* the menu takes its width from here */
+/* With several tracks the name is the dropdown trigger; the pill after it is the visible cue */
+.track-pick { pointer-events: auto; display: flex; align-items: center; margin: 0; padding: 0; cursor: pointer;
+  font: inherit; line-height: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; }
+.track-pick em { margin-left: 12px; padding: 4px 9px; font: 700 11px var(--font); font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+  color: var(--text); background: rgba(255, 255, 255, 0.1); }
+.track-pick:hover em, .track-pick[aria-expanded="true"] em { color: #05070a; background: var(--accent); }
+.track-pick i { font-style: normal; font-size: 9px; }
+/* Floats over the game below the name, so the panel never changes size */
+/* At least the trigger's width, wider for long names; scrolls when there are many tracks */
+.track-menu { position: absolute; left: -6px; top: calc(100% + 6px); min-width: calc(100% + 6px); width: max-content; max-width: min(360px, 80vw);
+  max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px;
+  padding: 9px 6px 6px; pointer-events: auto; background: rgba(10, 14, 20, 0.97);
+  box-shadow: inset 0 3px 0 var(--accent), 0 10px 28px rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.session-col[data-ay='1'] .track-menu { top: auto; bottom: calc(100% + 6px); } /* moved to the bottom: opens upwards */
+.track-menu > * { flex: none; } /* no squashing when it scrolls */
+.track-menu-head { padding: 3px 8px 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; }
+.track-menu a { display: flex; align-items: center; min-width: 0; white-space: nowrap; color: var(--text); text-decoration: none; font-size: 14px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; padding: 8px 10px; border-left: 4px solid transparent; }
+.track-menu a .flag { flex: none; }
+.track-menu a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.track-menu a:hover { background: rgba(255, 255, 255, 0.08); }
+.track-menu a.on { color: var(--accent); border-left-color: var(--accent); background: rgba(0, 194, 184, 0.12); }
+.track-menu a.on::after { content: '✓'; margin-left: auto; padding-left: 12px; font-size: 12px; }
+.flag { width: 18px; height: 12px; margin-right: 7px; vertical-align: -1px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.track-menu .flag { width: 16px; height: 11px; }
+/* Frame rate: a quiet readout right after the graphics controls. */
+.session .fps { margin-left: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--dim); font-variant-numeric: tabular-nums; }
+/* Buttons: the home screen's pills. Inside a panel a light fill; on hover (or switched on) the accent. */
+.settings-btn {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; padding: 7px 12px; border: 0; border-radius: 0; cursor: pointer;
+  font: 700 12px var(--font); letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none; color: var(--text); background: rgba(255, 255, 255, 0.08);
+}
+.settings-btn svg { width: 15px; height: 15px; flex: none; }
+.settings-btn kbd { padding: 1px 6px; font: 700 11px var(--font); color: #05070a; background: var(--accent); }
+.settings-btn:hover, .settings-btn:focus-visible { outline: none; color: #05070a; background: var(--accent); }
+.settings-btn:hover kbd, .settings-btn:focus-visible kbd { color: var(--accent); background: #05070a; }
+/* An even 2-column grid of equal buttons, labels left-aligned with their icons. */
+.session-btns { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; margin-top: 2px; } /* settings (icon), controls, racing line */
+.session-btns .gear-btn { justify-content: center; padding-left: 10px; padding-right: 10px; }
+.session-btns .settings-btn { margin-top: 0; }
+.session-btns .phone-btn { grid-column: 1 / -1; } /* its label needs the full row */
+.gfx-row { display: flex; align-items: center; gap: 5px; margin: 10px 0 10px; white-space: nowrap; } /* "Super low" on one line */
+/* Lagging?: a small pill beside the graphics level, which it opens. */
+.lag-btn { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 0; cursor: pointer;
+  font: 700 11px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); background: rgba(255, 255, 255, 0.08); }
+.lag-btn svg { width: 13px; height: 13px; }
+.lag-btn:hover { color: #05070a; background: var(--accent); }
+.gfx-tier, .lag-btn { pointer-events: auto; } /* the session panel itself lets clicks through to the game */
+.gfx-tier { display: flex; align-items: center; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; font: 700 11px var(--font);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.gfx-tier b { display: inline-flex; align-items: center; height: 22px; margin-left: 6px; padding: 0 6px; font-size: 11px; letter-spacing: 0.06em; color: #05070a; background: var(--lv, var(--accent)); }
+.gfx-tier:hover { color: var(--text); }
+.gfx-tier[data-level='4'] b { --lv: #2ee86b; }
+.gfx-tier[data-level='3'] b { --lv: var(--accent); }
+.gfx-tier[data-level='2'] b { --lv: #e8d84a; }
+.gfx-tier[data-level='1'] b { --lv: #f0a04c; }
+.gfx-tier[data-level='0'] b { --lv: #e8584f; }
+/* Racing line toggle: a dark pill over the game, filled with the accent while the line is shown. */
+.line-hint.on { color: #05070a; background: var(--accent); box-shadow: 0 0 12px rgba(0, 194, 184, 0.35); }
+.line-hint.flash { animation: line-flash 0.9s ease-in-out 4; }
+/* Multiplayer block under the session panel: open public races (lone drivers stressed), or a prompt to start one. */
+.mp-mini { pointer-events: auto; box-sizing: border-box; width: 280px; padding: 10px 14px 14px; background: rgba(10, 14, 20, 0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mp-mini-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; font: 700 12px var(--font); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); } /* like the session panel's mode title */
+.mp-mini-head em { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-style: normal; letter-spacing: 0.1em; color: var(--dim); }
+.mp-mini-head em i { color: var(--accent); }
+.mp-mini-head i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: mp-mini-pulse 1.6s ease-in-out infinite; }
+.mp-mini-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'name go' 'info go'; align-items: center; column-gap: 8px; width: 100%; margin-top: 4px;
+  padding: 7px 7px 7px 10px; border: 0; cursor: pointer; text-align: left; font-family: var(--font); color: var(--text); background: rgba(255, 255, 255, 0.08); } /* like the panel's buttons */
+.mp-mini-row span { grid-area: name; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.mp-mini-row span .flag { width: 16px; height: 11px; }
+.mp-mini-row em { grid-area: info; font-style: normal; font-size: 11px; color: var(--dim); }
+.mp-mini-row b { grid-area: go; padding: 4px 9px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); background: rgba(0, 194, 184, 0.12); }
+.mp-mini-row:hover b, .mp-mini-row:focus-visible b { color: #05070a; background: var(--accent); }
+.mp-mini-row:focus-visible { outline: none; }
+.mp-mini-row.lone em { color: #2ee86b; }
+.mp-mini-row.lone b { color: #05070a; background: #2ee86b; }
+.mp-mini-row.cta span { color: var(--dim); }
+@keyframes mp-mini-pulse { 50% { opacity: 0.35; } }
+/* Someone alone in a lobby: the title turns green and says they are waiting for you. */
+.mp-mini.waiting .mp-mini-head em { font-size: 12px; letter-spacing: 0.2em; color: #2ee86b; }
+.mp-mini.waiting .mp-mini-head em i { color: #2ee86b; }
+@keyframes line-flash {
+  0%, 100% { box-shadow: none; }
+  50% { box-shadow: 0 0 0 3px var(--accent), 0 0 14px rgba(0, 194, 184, 0.7); }
+}
+/* Graphics folder title pulse when opened from "Lagging?" */
+.gfx-flash > .lil-title { animation: gfx-flash 0.9s ease-in-out 3; }
+@keyframes gfx-flash {
+  0%, 100% { color: inherit; background: transparent; text-shadow: none; }
+  50% { color: var(--accent); background: rgba(0, 194, 184, 0.18); text-shadow: 0 0 10px rgba(0, 194, 184, 0.8); }
+}
+
+
+/* Timing, top-right */
+.timing { right: 14px; top: 14px; width: 250px; padding: 0 0 8px; overflow: hidden; }
+/* Sector bars across the top edge, like the bar under a home tile. */
+.sectors { display: flex; gap: 3px; }
+.sectors i { flex: 1; height: 5px; background: rgba(255, 255, 255, 0.14); }
+.sectors i.sec-live { background: rgba(255, 255, 255, 0.55); }
+.sectors i.sec-personal { background: var(--pb); }
+.sectors i.sec-session { background: var(--sb); }
+.sectors i.sec-slower { background: var(--slow); }
+.t-row { display: flex; justify-content: space-between; align-items: baseline; padding: 1px 14px; font-size: 15px; }
+.t-row.main { padding-top: 8px; padding-bottom: 7px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); margin-bottom: 4px; }
+.t-row .lap { display: flex; align-items: center; gap: 6px; align-self: center; font-weight: 700; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.lap-practice { padding: 2px 6px; border-radius: 999px; font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; color: #05070a; background: #ffb020; }
+.board-practice { display: flex; flex-direction: column; gap: 6px; margin: 6px 12px 0; padding: 8px 10px; font-size: 12px; font-weight: 700; color: #ffb020;
+  background: rgba(255, 176, 32, 0.1); border-left: 3px solid #ffb020; }
+.board-practice.hidden { display: none; }
+.board-practice button { align-self: flex-start; }
+.lap-bad { padding: 2px 6px; border-radius: 999px; font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; color: #fff; background: #ff4d5e; }
+.t-row .cur { font-weight: 700; font-size: 28px; line-height: 1; }
+.t-row .cur.flash { color: var(--pb); }
+.t-row .lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: var(--dim); }
+.delta.ahead { color: var(--sb); }
+.delta.behind { color: var(--behind); }
+
+/* Track map, bottom-left */
+/* The track map, or the ghost's inputs while a ghost is out */
+.map-slot { position: absolute; left: 14px; bottom: 18px; width: 230px; height: 158px; }
+body.with-ghost .map-slot { height: 192px; }
+.minimap { left: 0; bottom: 0; width: 230px; height: 158px; }
+
+/* Feedback and Share, above the minimap */
+.social { position: absolute; left: 14px; bottom: 182px; display: flex; gap: 4px; }
+.soc-btn { margin-top: 0; background: rgba(10, 14, 20, 0.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.share-menu { left: 0; bottom: calc(100% + 4px); display: flex; flex-direction: column; min-width: 170px; padding: 10px 0 6px; pointer-events: auto;
+  box-shadow: inset 0 3px 0 var(--accent); }
+.share-head { padding: 0 14px 6px; font-weight: 700; font-size: 12px; letter-spacing: 0.2em; color: var(--accent); border-bottom: 1px solid rgba(255, 255, 255, 0.07); margin-bottom: 4px; }
+.social:has(.share-menu:not(.hidden)) { z-index: 7; } /* a moved block sits under the others: its open menu must not */
+.social[data-ay='-1'] .share-menu { top: calc(100% + 4px); bottom: auto; }
+.share-menu a, .share-menu button { padding: 7px 14px; font: 700 13px var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); text-decoration: none;
+  text-align: left; background: none; border: 0; cursor: pointer; }
+.share-menu a:hover, .share-menu button:hover { color: #05070a; background: var(--accent); }
+.fb-modal { width: min(440px, 92vw); }
+.fb-modal p { margin: 4px 4px 10px; font-size: 13px; color: var(--dim); }
+.fb-moods { display: flex; gap: 6px; margin: 0 0 8px; }
+.fb-moods button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 4px; cursor: pointer;
+  font: 700 13px var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 3px solid transparent; }
+.fb-moods button span { font-size: 16px; }
+.fb-moods button:hover { background: rgba(255, 255, 255, 0.12); }
+.fb-moods button.on { background: rgba(0, 194, 184, 0.16); border-bottom-color: var(--accent); }
+.fb-text { resize: vertical; min-height: 96px; font: 400 15px var(--font); line-height: 1.35; }
+.fb-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.fb-status { font-size: 12px; color: var(--sb); }
+.fb-status.err { color: var(--behind); }
+.fb-send { margin-top: 0; padding: 9px 22px; color: #05070a; background: var(--accent); }
+.fb-send:hover { filter: brightness(1.12); }
+.fb-send:disabled { opacity: 0.5; cursor: default; }
+
+/* Driving cluster, bottom-centre */
+.cluster { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.trace { position: absolute; left: calc(100% + 12px); bottom: 56px; width: 220px; height: 48px; background: rgba(10, 14, 20, 0.6); }
+/* No backdrop: a tight shadow keeps the gauges readable over bright track. */
+.dials { position: relative; width: 536px; height: 196px; }
+.dials canvas { position: absolute; }
+.dial-tyres, .dial-battery, .dial-gear, .dial-speed { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85)); }
+.badges-slot { min-height: 21px; } /* holds the dials up when the badges are moved away */
+.badges { display: flex; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; }
+.badges span { padding: 3px 7px; background: rgba(10, 14, 20, 0.82); color: var(--dim); }
+.badges .aero.on { color: #04201e; background: var(--accent); }
+
+/* g-meter, bottom-right */
+.gpanel { right: 14px; bottom: 40px; padding: 4px; }
+.gmeter { display: block; width: 100px; height: 100px; }
+
+.paused { left: 50%; top: 38%; transform: translateX(-50%); padding: 10px 18px; font-size: 20px; font-weight: 700; letter-spacing: 0.12em; }
+.brand { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font: 700 12px var(--font); letter-spacing: 0.3em; color: rgba(238, 242, 245, 0.35); }
+
+/* Not enough room beside the gauges: trace goes back above them. */
+@media (max-width: 1180px) {
+  .trace { position: static; width: 300px; margin-bottom: -6px; }
+}
+
+@media (max-width: 760px) {
+  .session { width: auto; padding: 8px 10px; } /* only the Home row: the rest needs the room */
+  .session > :not(.session-head) { display: none; }
+  .session > .session-btns { display: flex; margin-top: 6px; } /* the racing line toggle stays */
+  .session-btns > :not(.line-hint) { display: none; }
+  .session-head { margin: 0; }
+  .banners { max-width: calc(100vw - 32px); } /* the side panels are compact here */
+  .map-slot, .minimap { width: 150px; height: 104px; }
+  .social { bottom: 128px; }
+  .gpanel { display: none; }
+  .trace { width: 150px; }
+}
+
+/* In the cockpit the steering wheel display carries the dials. */
+body.in-cockpit:not(.hud-edit) :is(.cluster, .hud-dial) { display: none; }
+
+/* HUD editor: an outline over every block, and a bar with what to do to the picked one */
+body:not(.hud-edit) .hud-block-off { display: none !important; }
+.hud-edit .hud-block-off { opacity: 0.25; }
+.hud-edit :is(.banners, .paused, .intro, .mp-tags) { display: none !important; }
+.hud-editor { position: fixed; inset: 0; z-index: 25; background: rgba(4, 6, 9, 0.35); font-family: var(--font); color: var(--text); }
+.he-block { position: absolute; padding: 0; border: 0; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45); cursor: move; touch-action: none; }
+.he-block span { position: absolute; left: 0; top: 0; padding: 2px 6px; font: 700 10px var(--font); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: #05070a; background: rgba(238, 242, 245, 0.85); opacity: 0; }
+.he-block:hover, .he-block.on { z-index: 1; background: rgba(0, 194, 184, 0.16); box-shadow: inset 0 0 0 2px var(--accent); outline: none; }
+.he-block:hover span, .he-block.on span { opacity: 1; background: var(--accent); }
+.he-block.off { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.he-bar { position: absolute; z-index: 2; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(620px, 94vw); box-sizing: border-box; padding: 14px 18px 16px; background: rgba(10, 14, 20, 0.97);
+  box-shadow: inset 0 3px 0 var(--accent), 0 20px 60px rgba(0, 0, 0, 0.5); }
+.he-title { cursor: move; touch-action: none; display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+.he-title b { font-size: 20px; text-transform: uppercase; white-space: nowrap; }
+.he-title span { font-size: 13px; color: var(--dim); }
+.he-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.he-name { width: 170px; font-size: 14px; font-weight: 700; }
+.he-row em { width: 44px; text-align: center; font-style: normal; font-weight: 700; font-size: 13px; }
+.he-row i { flex: 1; }
+.he-row button { height: 30px; min-width: 30px; padding: 0 10px; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--text); font: 700 12px var(--font); letter-spacing: 0.04em; cursor: pointer; }
+.he-row button:hover { background: rgba(255, 255, 255, 0.24); }
+.he-row button:disabled { opacity: 0.35; cursor: default; }
+.he-row .he-done { background: var(--accent); color: #05070a; }
+
+/* Settings modal */
+.modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4, 6, 9, 0.6); backdrop-filter: blur(4px); }
+.modal { width: min(560px, 92vw); max-height: 82vh; display: flex; flex-direction: column; background: rgba(10, 14, 20, 0.97);
+  box-shadow: inset 0 3px 0 var(--accent), 0 20px 60px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font: 700 20px var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
+.modal-close { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.08); border: 0; color: var(--text); font-size: 16px; cursor: pointer; padding: 0; }
+.modal-close:hover { color: #05070a; background: var(--accent); }
+.modal.leave { width: min(420px, 92vw); }
+.leave .modal-body { padding: 12px 18px 4px; font-size: 14px; line-height: 1.5; }
+.leave .modal-body p { margin: 0; }
+.leave .modal-foot { display: flex; justify-content: flex-end; gap: 8px; border: 0; }
+.leave .modal-foot .settings-btn { margin: 0; padding: 9px 18px; }
+.leave .modal-foot .settings-btn:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.leave .leave-ok { color: #05070a; background: var(--accent); }
+.leave .leave-ok:hover, .leave .leave-ok:focus-visible { color: var(--text); background: #c0392b; }
+.modal-body { overflow-y: auto; padding: 8px 10px 12px; }
+.modal-foot { padding: 10px 18px; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 11px; font-weight: 700; color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; }
+.modal-body .lil-gui { width: 100% !important; --background-color: transparent; --widget-color: #1c2128; --hover-color: #262c35;
+  --focus-color: #2e3540; --number-color: #00c2b8; --string-color: #2ee86b; --font-family: var(--font); --font-size: 13px;
+  --input-font-size: 13px; --widget-height: 24px; --title-background-color: rgba(255, 255, 255, 0.05); --name-width: 42%; }
+
+/* Leaderboard */
+.board { right: 14px; top: 202px; width: 250px; padding: 10px 0 8px; }
+.board-head { display: flex; justify-content: space-between; align-items: center; padding: 0 14px 8px; font-weight: 700; font-size: 12px; letter-spacing: 0.2em;
+  color: var(--accent); border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.board-head span { color: var(--dim); font-weight: 700; letter-spacing: 0.08em; }
+.board-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 14px; }
+.board-list li { display: flex; gap: 8px; padding: 3px 14px; }
+.board-list li b { width: 22px; color: var(--dim); font-weight: 700; }
+.board-list li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Your row: tinted, with the accent bar down its side, as on the home leaderboard. */
+.board-list li.me { color: var(--text); font-weight: 700; background: rgba(0, 194, 184, 0.16); box-shadow: inset 4px 0 0 var(--accent); }
+.board-list li.me b { color: var(--accent); }
+.board-list li.empty { color: var(--dim); font-size: 12px; }
+.board-list li.cut { display: none; } /* dropped to fit the window */
+.board-ghost { flex: none; align-self: center; position: relative; height: 17px; padding: 0 5px; margin: 0; border: 0; background: rgba(255, 255, 255, 0.12); color: var(--text); cursor: pointer; pointer-events: auto;
+  font: 700 9px var(--font); letter-spacing: 0.08em; text-transform: uppercase; }
+.board-ghost::after { content: ''; position: absolute; inset: -4px; } /* easier to hit */
+.board-ghost:hover { background: rgba(255, 255, 255, 0.24); }
+.board-ghost.on { background: var(--accent); color: #05070a; }
+.ghost-tag { border-left-color: rgba(255, 255, 255, 0.6); color: rgba(255, 255, 255, 0.85); }
+/* Takes the map's place; swapped back, only its title strip stays, on top of the map. */
+.ghost-panel { left: 0; bottom: 0; width: 230px; height: 192px; box-sizing: border-box; padding: 0 14px; display: flex; flex-direction: column; }
+.ghost-panel.off { bottom: 158px; height: 34px; }
+@media (max-width: 760px) { body.with-ghost .map-slot { width: 230px; } .ghost-panel.off { bottom: 104px; } } /* the map is smaller */
+.ghost-panel.off .gp-body, body:not(.with-ghost) .ghost-panel, body.with-ghost.ghost-inputs .minimap { display: none; }
+body.with-ghost:not(.is-touch) .social { bottom: 216px; }
+.gp-head { flex: none; height: 34px; display: flex; justify-content: space-between; align-items: center; }
+.gp-head b { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
+.gp-head button { position: relative; height: 22px; padding: 0 8px; border: 0; cursor: pointer; pointer-events: auto; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.14); color: var(--text); font: 700 11px var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+.gp-head button::after { content: ''; position: absolute; inset: -6px -8px; } /* easier to hit */
+.gp-head button:hover { background: rgba(255, 255, 255, 0.26); }
+.gp-body { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding-bottom: 6px; }
+.gp-row { display: flex; align-items: center; height: 14px; }
+.gp-row > span { width: 78px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.gp-bar { position: relative; flex: 1; height: 8px; background: rgba(255, 255, 255, 0.12); }
+.gp-bar i { position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; }
+.gp-throttle i { background: #2ee86b; }
+.gp-brake i { background: #ff4d5e; }
+.gp-steer .gp-bar { height: 2px; margin: 0 5px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.28) 49%, #fff 49%, #fff 51%, rgba(255, 255, 255, 0.28) 51%); }
+.gp-steer i { inset: auto; top: -4px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; transform: none; }
+.gp-row em { font-style: normal; font-weight: 700; font-size: 13px; letter-spacing: 0.06em; }
+.gp-row em[data-mode='DEPLOY'] { color: #2ee86b; }
+.gp-row em[data-mode='HARVEST'] { color: #4da3ff; }
+.gp-row em[data-mode='STRAIGHT'] { color: #00e6d2; }
+.gp-old { font-size: 12px; color: var(--dim); }
+.ghost-panel.estimated :is(.gp-throttle, .gp-energy, .gp-wing), .ghost-panel:not(.estimated) .gp-old { display: none; }
+body.is-touch .map-slot { left: 14px; bottom: 0; width: 0; height: 0; }
+body.is-touch .ghost-panel { bottom: 104px; height: 166px; transform: scale(0.82); transform-origin: bottom left; } /* above the steering */
+body.is-touch .ghost-panel.off { height: 34px; bottom: calc(24px + min(34vh, 170px)); } /* its button clear of the steering's touch area */
+.t-row.ghost-row .ghost-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-row.ghost-row .ghost-name.braked { max-width: 165px; color: var(--text); letter-spacing: 0.06em; text-transform: uppercase; }
+.board-list li.ref { color: #ffd23f; font-style: italic; opacity: 0.9; }
+.board-status { padding: 4px 14px 0; font-size: 11px; color: var(--dim); }
+.board-status:empty { display: none; }
+.board-account { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px 2px; margin-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.board-account small { font-size: 11px; color: var(--dim); overflow-wrap: anywhere; }
+.board-google { justify-content: center; margin-top: 0; }
+.board-link { pointer-events: auto; padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.name-modal { width: min(380px, 92vw); }
+.name-modal p { margin: 4px 4px 10px; font-size: 13px; color: var(--dim); }
+.name-input { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 0; border-left: 4px solid rgba(255, 255, 255, 0.18); border-radius: 0;
+  background: rgba(255, 255, 255, 0.06); color: var(--text); font: 600 16px var(--font); }
+.name-input:focus { outline: none; border-left-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+.name-error { min-height: 18px; margin: 4px 2px; font-size: 12px; color: var(--behind); }
+.name-modal .settings-btn { margin-top: 0; padding: 9px 22px; color: #05070a; background: var(--accent); }
+@media (max-width: 760px) { .board { display: none; } }
+/* Discord invite: above the leaderboard; an icon left of the timing box on touch */
+/* Discord: the home screen's "Get notified" button, in Discord's own colour. */
+.discord-btn { position: absolute; right: 14px; top: 166px; width: 250px; box-sizing: border-box; margin-top: 0; justify-content: center; gap: 8px;
+  color: #fff; background: #5865f2; }
+.discord-btn svg { width: 16px; height: 16px; color: #fff; }
+.discord-btn:hover, .discord-btn:focus-visible { color: #fff; background: #4752c4; }
+body.with-ghost:not(.is-touch) .discord-btn { top: 190px; } /* clear of the ghost row */
+body.with-ghost:not(.is-touch) .board { top: 226px; }
+@media (max-width: 760px) { .discord-btn { display: none; } }
+body.is-touch .discord-btn { display: inline-flex; width: auto; height: 39px; top: 12px; right: 227px; padding: 0 14px; border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35); background: rgba(8, 10, 14, 0.4); } /* matches the touch buttons */
+body.is-touch .discord-btn svg { width: 20px; height: 20px; color: #fff; }
+@media (max-width: 720px) { body.is-touch .discord-btn { top: 58px; } } /* clear of the top buttons */
+body.is-touch .discord-btn span { display: none; }
+
+/* Controls overlay over the live game: frosted-glass chips that light up as controls are used, then fade */
+.intro { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); pointer-events: none;
+  transition: opacity 0.8s ease, transform 0.8s ease; }
+.intro.fade { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+.intro-title { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 8px; text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.intro-count { margin-top: 8px; min-height: 16px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+  color: var(--text); text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.intro-pad-tag { color: var(--sb); letter-spacing: 0.04em; font-weight: 600; }
+.intro-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 8px 10px; }
+.intro-row { display: flex; align-items: center; gap: 9px; padding: 5px 12px 5px 6px; font-size: 14px; font-weight: 600;
+  background: rgba(10, 14, 20, 0.6); border: 0;
+  backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); transition: background 0.08s; }
+/* One look: dark glass, white text, a quiet key chip; teal only for the key in use. */
+.intro-row kbd { font: 700 12px var(--font); color: var(--text); background: rgba(255, 255, 255, 0.12); border: 0;
+  padding: 3px 8px; text-align: center; white-space: nowrap; text-shadow: none; transition: background 0.08s, color 0.08s; }
+.intro-row .k { min-width: 84px; }
+.intro-row .p { display: none; min-width: 70px; }
+.intro.with-pad .intro-row .p { display: inline-block; }
+/* With a controller, show only the controller bindings. */
+.intro.with-pad .intro-row .k, .intro.with-pad .key-only { display: none; }
+.intro:not(.with-pad) .pad-only { display: none; }
+.intro-row span { color: var(--text); }
+.intro-row.on { background: rgba(10, 14, 20, 0.75); }
+.intro-row.on kbd { background: var(--accent); color: #05070a; }
+@media (max-width: 760px) { .intro { top: 14%; } .intro-grid { grid-template-columns: auto; } }
+
+/* Licence credits for the circuit data */
+.credits { position: absolute; right: 14px; bottom: 4px; max-width: 330px; font-size: 10px; line-height: 1.3; text-align: right;
+  color: rgba(238, 242, 245, 0.55); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); pointer-events: auto; }
+.credits a, .credits-report { color: inherit; }
+.credits-report { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
+@media (max-width: 760px) { .credits { font-size: 8px; max-width: 200px; } }
+
+/* Live leaderboard: top 20, pinned own row, slide and flash on changes */
+.board-title { display: inline-flex; align-items: center; gap: 7px; }
+.board-live { width: 6px; height: 6px; border-radius: 50%; background: var(--sb); box-shadow: 0 0 6px var(--sb); }
+.board.refreshing .board-live { animation: board-pulse 0.7s ease-in-out infinite; }
+@keyframes board-pulse { 50% { opacity: 0.25; transform: scale(0.7); } }
+.board-list li { position: relative; }
+.board-mine { margin-top: 3px; padding-top: 3px; border-top: 1px dashed var(--panel-edge); }
+.board-mine:empty { display: none; }
+.board-list li.flash { animation: board-flash 1.6s ease-out; }
+@keyframes board-flash { 0% { background: rgba(0, 194, 184, 0.45); } 100% { background: transparent; } }
+
+/* Players online now */
+.board-sub { display: flex; align-items: center; gap: 7px; padding: 5px 12px 3px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--dim); }
+.board-sub b { padding: 1px 7px; border-radius: 3px; background: var(--accent); color: #061214; font-weight: 800; letter-spacing: 0.12em; }
+.board-sub:empty { display: none; }
+.board-online { display: flex; align-items: center; gap: 7px; padding: 4px 12px 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--text); }
+.board-online i { width: 7px; height: 7px; border-radius: 50%; background: var(--sb); box-shadow: 0 0 0 0 rgba(46, 232, 107, 0.6); animation: online-ping 2s ease-out infinite; }
+.board-online.bump span { animation: online-bump 0.5s ease-out; }
+@keyframes online-ping { 0% { box-shadow: 0 0 0 0 rgba(46, 232, 107, 0.6); } 80%, 100% { box-shadow: 0 0 0 7px rgba(46, 232, 107, 0); } }
+@keyframes online-bump { 0% { color: var(--sb); transform: translateY(-2px); } 100% { color: var(--text); transform: none; } }
+
+/* Touch controls (phones and tablets) */
+.touch-ui { display: none; }
+body.is-touch { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body.is-touch .touch-ui { display: block; position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.touch-ui button, .t-steer { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; font: 700 11px var(--font); letter-spacing: 0.12em; color: var(--text); }
+.t-steer { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: 18px; width: 34vw; max-width: 280px; height: 34vh; max-height: 170px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; }
+.t-steer span { color: rgba(238, 242, 245, 0.55); }
+.t-steer-track { position: relative; width: 100%; height: 54px; border-radius: 27px; background: rgba(8, 10, 14, 0.35);
+  border: 1.5px solid rgba(255, 255, 255, 0.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.t-knob { position: absolute; left: calc(50% - 22px); top: 4px; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 194, 184, 0.85);
+  box-shadow: 0 0 12px rgba(0, 194, 184, 0.6); transition: transform 0.05s linear; }
+.t-pedals { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: 18px; display: flex; gap: 12px; align-items: flex-end; }
+.t-pedal { width: 86px; height: 120px; border-radius: 16px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: rgba(8, 10, 14, 0.35);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.t-gas { height: 120px; }
+.t-gas.down { background: rgba(46, 232, 107, 0.45); border-color: var(--sb); }
+.t-brake.down { background: rgba(255, 90, 90, 0.45); border-color: var(--behind); }
+.t-btn { padding: 9px 12px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: rgba(8, 10, 14, 0.4);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.t-btn.down { background: rgba(0, 194, 184, 0.45); border-color: var(--accent); }
+/* BOOST tab attached on top of the throttle; part of the pedal so a finger can slide into it */
+.t-gas { position: relative; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+.t-boost-tab { position: absolute; left: -1.5px; right: -1.5px; bottom: calc(100% + 1.5px); height: 44px; display: grid; place-items: center;
+  border-radius: 16px 16px 4px 4px; border: 1.5px solid rgba(77, 163, 255, 0.6); background: rgba(8, 10, 14, 0.35); color: rgba(238, 242, 245, 0.7);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.boosting .t-boost-tab { background: rgba(77, 163, 255, 0.6); border-color: var(--harvest); color: #fff; }
+/* Swipe hint at the top of the throttle */
+.t-swipe { position: absolute; left: 0; right: 0; top: 9px; font-size: 9px; letter-spacing: 0.14em; color: rgba(238, 242, 245, 0.55); }
+/* Boost indicators that the thumb does not cover: a blue screen-edge glow and BOOST ACTIVE text above the brake */
+.t-boost-badge { position: absolute; right: calc(max(14px, env(safe-area-inset-right)) + 98px); bottom: 156px; white-space: nowrap;
+  font: 800 13px var(--font); letter-spacing: 0.14em; color: #fff; text-shadow: 0 0 10px rgba(77, 163, 255, 1), 0 1px 2px rgba(0, 0, 0, 0.8);
+  opacity: 0; transition: opacity 0.12s; }
+.boosting .t-boost-badge { opacity: 1; }
+.touch-ui::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s;
+  box-shadow: inset 0 0 60px rgba(77, 163, 255, 0.55), inset 0 0 0 3px rgba(77, 163, 255, 0.7); }
+.touch-ui.boosting::after { opacity: 1; }
+.t-top { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 12px; display: flex; gap: 8px; }
+
+/* TOUCH / TILT switch: right of Feedback and Share, clear of the pad and the race room box, and in the home Controls card */
+.steer-switch { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: rgba(8, 10, 14, 0.4); }
+.steer-switch button { min-width: 58px; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: rgba(238, 242, 245, 0.7);
+  font: 700 11px var(--font); letter-spacing: 0.12em; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.steer-switch button.on { background: rgba(0, 194, 184, 0.85); color: #05070a; }
+.t-mode { position: absolute; left: max(14px, env(safe-area-inset-left)); top: 58px; margin-left: 112px; }
+/* Tilting: the brake moves under the left thumb where the pad was, with CENTRE beside it */
+.t-centre { display: none; position: absolute; left: calc(max(14px, env(safe-area-inset-left)) + 118px); bottom: 18px; }
+.t-centre svg { display: block; width: 34px; height: 34px; margin: 0 auto 5px; color: var(--accent); }
+.tilting .t-centre { display: block; }
+.tilting .t-steer { visibility: hidden; pointer-events: none; } /* not display: none, a finger may still be on it */
+.tilting .t-brake { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: 18px; width: 106px; }
+
+/* Compact HUD on touch screens: no keyboard hints, no minimap or g-meter under the thumbs */
+body.is-touch .session-col, body.is-touch .minimap, body.is-touch .gpanel, body.is-touch .help-modal { display: none !important; }
+body.is-touch .timing { transform: scale(0.82); transform-origin: top right; }
+/* Leaderboard opens from its button as a modal over the dimmed game: filters down the left, the board scrolls on the right */
+body.is-touch .board { display: none; }
+body.is-touch.board-open .board { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: start; position: fixed; left: 50%; top: 50%; right: auto;
+  transform: translate(-50%, -50%); z-index: 31; width: min(580px, 94vw); padding: 0; pointer-events: auto;
+  background: rgba(10, 14, 20, 0.97); box-shadow: inset 0 3px 0 var(--accent), 0 20px 60px rgba(0, 0, 0, 0.5); }
+body.is-touch .board-head { grid-column: 1 / -1; justify-content: flex-start; gap: 14px; padding: 10px 10px 8px 16px; font-size: 14px; }
+body.is-touch .board-head .board-online { padding: 0; }
+body.is-touch .board-live { display: none; } /* one green dot: the live count's, which pulses on refresh */
+body.is-touch .board.refreshing .board-online i { animation: board-pulse 0.7s ease-in-out infinite; }
+body.is-touch .board-key { display: none; }
+.board-close { display: none; }
+body.is-touch .board-close { display: block; margin-left: auto; }
+body.is-touch .board-filter { flex-direction: column; gap: 4px; padding: 10px 0 10px 10px; }
+body.is-touch .board-pill { flex: none; width: 56px; height: 34px; }
+body.is-touch .board-body { max-height: min(calc(100dvh - 150px), 360px); overflow-y: auto; overscroll-behavior: contain; padding: 4px 0 10px; }
+body.is-touch .board-list li { padding: 5px 18px; }
+.board-backdrop { display: none; }
+body.is-touch.board-open #hud { z-index: 6; } /* #hud is its own stacking context: lift it over the touch controls (5) */
+body.is-touch.board-open .board-backdrop { display: block; position: fixed; inset: 0; z-index: 30; pointer-events: auto;
+  background: rgba(4, 6, 9, 0.6); backdrop-filter: blur(4px); }
+body.is-touch.board-open .t-board { background: rgba(0, 194, 184, 0.45); border-color: var(--accent); }
+body.is-touch .cluster { transform: translateX(-50%) scale(0.6); transform-origin: bottom center; bottom: 2px; }
+body.is-touch .trace { display: none; }
+body.is-touch .social { left: max(14px, env(safe-area-inset-left)); top: 58px; bottom: auto; }
+body.is-touch .share-menu { top: calc(100% + 7px); bottom: auto; }
+/* Feedback and Share: icon-only, styled like the touch buttons */
+body.is-touch .soc-btn { height: 39px; padding: 0 14px; justify-content: center; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(8, 10, 14, 0.4); }
+body.is-touch .soc-btn span { display: none; }
+body.is-touch .soc-btn svg { width: 18px; height: 18px; }
+body.is-touch.board-open .social { display: none; }
+body.is-touch .credits { right: auto; left: 50%; top: 2px; bottom: auto; transform: translateX(-50%); max-width: 60vw; font-size: 8px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line, cut on small screens */
+
+/* Landscape only on phones: after loading, portrait shows a rotate screen and the game waits */
+.rotate-screen { display: none; }
+@media (orientation: portrait) {
+  body.is-touch.game-ready:not(.turned) .rotate-screen { display: grid; position: fixed; inset: 0; z-index: 45; place-items: center; text-align: center;
+    background: radial-gradient(ellipse at 50% 45%, rgba(5, 7, 10, 0.75), rgba(5, 7, 10, 0.95) 70%), url('/loader-bg.webp') 62% 55% / cover, #05070a; }
+}
+/* Tilting hard: iOS turned the page, so the game is drawn turned back. Fixed children follow the body. */
+body.turned { position: fixed; left: 50%; top: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%, -50%) rotate(var(--turn)); }
+.rotate-title { margin-top: 26px; font-weight: 700; font-size: 22px; letter-spacing: 0.04em; }
+.rotate-sub { margin-top: 6px; font-size: 13px; letter-spacing: 0.14em; color: var(--dim); text-transform: uppercase; }
+.rotate-phone { width: 46px; height: 80px; margin: 0 auto; border: 3px solid var(--text); border-radius: 9px; position: relative; animation: rotate-hint 2.2s ease-in-out infinite; }
+.rotate-phone i { position: absolute; left: 50%; bottom: 5px; width: 12px; height: 3px; margin-left: -6px; border-radius: 2px; background: var(--accent); }
+@keyframes rotate-hint { 0%, 20% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); border-color: var(--accent); } 100% { transform: rotate(0deg); } }
+.board-input { display: inline-flex; vertical-align: -2px; margin-left: 5px; font-style: normal; color: var(--dim); }
+.board-input svg { display: block; }
+/* Board filter by input: All, keyboard, controller, phone, wheel. In game: icons only. */
+.board-filter { display: flex; gap: 3px; padding: 6px 12px 2px; pointer-events: auto; } /* the HUD lets clicks through */
+.board-pill { display: flex; align-items: center; justify-content: center; flex: 1; height: 24px; padding: 0 6px; font: 800 10px var(--font);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); background: rgba(255, 255, 255, 0.06); border: 0; cursor: pointer; }
+.board-pill span { display: none; }
+.board-pill:hover { color: var(--text); }
+.board-pill.on { color: #05070a; background: var(--accent); }
+
+/* Controller hint under the controls overlay */
+.intro-hint { display: flex; align-items: center; justify-content: center; gap: 10px; width: fit-content; margin: 10px auto 0; padding: 6px 14px;
+  font-size: 14px; font-weight: 600; color: var(--text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  background: rgba(10, 14, 20, 0.6);
+  backdrop-filter: blur(10px) saturate(1.3); -webkit-backdrop-filter: blur(10px) saturate(1.3); }
+.intro-hint svg { width: 30px; height: 20px; color: var(--text); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+/* Link under the hint: opens the phone pairing screen */
+.intro-phone { display: flex; align-items: center; gap: 8px; margin: 8px auto 0; padding: 7px 14px; pointer-events: auto; cursor: pointer;
+  font: 700 12px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); background: rgba(10, 14, 20, 0.6);
+  border: 0; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.intro-phone:hover { background: var(--accent); color: #05070a; }
+.intro-phone svg { width: 20px; height: 20px; }
+.intro-phone i { font-style: normal; font-size: 16px; line-height: 1; }
+
+/* Phone landing: shown instead of the game on phones, before any game assets load */
+.phone-landing { display: none; }
+html.phone-first #loader { display: none !important; }
+html.phone-first .phone-landing, .iab-full { position: fixed; inset: 0; z-index: 60; overflow-y: auto; display: grid; place-items: center; padding: 28px 18px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(5, 7, 10, 0.6), rgba(5, 7, 10, 0.93) 72%), url('/loader-bg.webp') 62% 55% / cover, #05070a;
+  font-family: var(--font); color: var(--text); text-align: center; }
+.pl-card { width: min(360px, 100%); display: grid; gap: 10px;
+  grid-template-areas: "mark" "sub" "online" "send" "play" "pad" "board"; }
+.pl-mark { grid-area: mark; } .pl-sub { grid-area: sub; } .pl-online { grid-area: online; }
+.pl-send-wrap { grid-area: send; display: flex; flex-direction: column; gap: 8px; } /* holds the copy fallback field under the button */
+.pl-play { grid-area: play; } .pl-pad { grid-area: pad; } .pl-board { grid-area: board; } .pl-tracks { grid-area: tracks; }
+.pl-card.with-tracks { grid-template-areas: "mark" "sub" "online" "send" "play" "pad" "tracks" "board"; }
+.pl-tracks { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-radius: 11px; cursor: pointer; text-align: left;
+  font: 600 15px var(--font); color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); }
+.pl-tracks span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-tracks small { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--accent); }
+.pl-tracks i { font-style: normal; font-size: 18px; line-height: 1; color: var(--accent); }
+.pl-tracks .flag { margin-right: 2px; }
+/* Track list: a sheet from the bottom in portrait, a centred panel in landscape; scrolls when there are many */
+.pl-sheet { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(4, 6, 9, 0.6);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.pl-sheet.hidden { display: none; }
+.pl-sheet-card { width: min(480px, 100%); max-height: 78vh; display: flex; flex-direction: column; text-align: left;
+  background: rgba(10, 12, 16, 0.97); border: 1px solid var(--panel-edge); border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom); }
+.pl-sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--panel-edge);
+  font-weight: 700; font-size: 13px; letter-spacing: 0.18em; color: var(--accent); }
+.pl-sheet-close { background: none; border: 0; color: var(--dim); font-size: 18px; padding: 4px 6px; cursor: pointer; }
+.pl-sheet-list { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; -webkit-overflow-scrolling: touch; }
+.pl-sheet-list a { display: flex; align-items: center; gap: 10px; padding: 13px 14px; border-radius: 10px; font-weight: 600; font-size: 16px;
+  color: var(--text); text-decoration: none; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; }
+.pl-sheet-list a.on { border-color: var(--accent); color: var(--accent); }
+.pl-sheet-list a.on::after { content: 'Current'; margin-left: auto; font-size: 12px; letter-spacing: 0.06em; color: var(--dim); }
+@media (orientation: landscape) {
+  .pl-sheet { align-items: center; }
+  .pl-sheet-card { max-height: 86vh; border-radius: 14px; }
+}
+/* In-app browser block: full screen like the phone landing, no way past it but leaving for a real browser */
+.iab-full { z-index: 90; }
+.iab-card { width: min(360px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.iab-card strong { outline: none; margin-top: 8px; font-size: 24px; font-weight: 700; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+.iab-card p { margin: 0; font-size: 15px; line-height: 1.4; color: rgba(238, 242, 245, 0.7); }
+.iab-card p.iab-how { margin: 6px 0 8px; font-size: 18px; color: var(--text); }
+.iab-card p.iab-how b { color: var(--accent); }
+.iab-card .pl-send, .iab-card .pl-play { text-decoration: none; overflow-wrap: anywhere; }
+.copy-fallback { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--panel-edge); background: #1c2128;
+  color: var(--text); font: 600 16px var(--font); user-select: all; -webkit-user-select: all; }
+/* Landscape phones: brand and buttons on the left, live count and leaderboard on the right, no scrolling */
+@media (orientation: landscape) {
+  .pl-card { width: min(720px, 100%); grid-template-columns: 1fr 1fr; column-gap: 32px; align-items: center;
+    grid-template-areas: "mark online" "sub board" "send board" "play board" "pad board"; }
+  .pl-card.with-tracks { grid-template-areas: "mark online" "sub board" "send board" "play board" "pad board" "tracks board"; }
+  .pl-online { margin: 0; align-self: end; }
+  .pl-board { margin-top: 0; align-self: start; }
+  .pl-board { padding: 8px 12px; }
+  .pl-board li { padding: 0; font-size: 12.5px; line-height: 1.3; }
+  .pl-board-head { margin-bottom: 3px; }
+  html.phone-first .phone-landing { padding: 14px 18px; }
+  .pl-card { gap: 8px; }
+  .pl-mark { height: 64px; }
+  .pl-sub { margin-bottom: 4px; }
+}
+.pl-board { margin-top: 6px; padding: 10px 12px; border-radius: 11px; text-align: left; background: rgba(14, 18, 24, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.2); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pl-board-head { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; color: var(--accent); margin-bottom: 6px;; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pl-board-head small { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--dim); }
+.pl-board-head small b { color: var(--accent); }
+.pl-board li.ref { color: #ffd23f; font-style: italic; opacity: 0.9; }
+.pl-board li.ref em { color: inherit; }
+.pl-board ol { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.pl-board li { display: flex; gap: 10px; padding: 2px 0; }
+.pl-board li b { width: 16px; color: var(--dim); }
+.pl-board li span { flex: 1; }
+.pl-board li em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--dim); }
+.pl-mark { height: 84px; filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.6)); }
+.pl-mark .fz-logo { margin: 0 auto; }
+.pl-sub { margin: 10px 0 14px; display: flex; flex-direction: column; gap: 4px; }
+.pl-sub strong { font-size: 24px; font-weight: 700; letter-spacing: 0.01em; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+.pl-sub span { font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(238, 242, 245, 0.6); }
+.pl-send, .pl-play { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 18px; border-radius: 11px; font: 700 16px var(--font); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.pl-send { color: #04201e; background: var(--accent); border: 0; }
+.pl-play { color: var(--text); background: rgba(14, 18, 24, 0.45); border: 1px solid rgba(255, 255, 255, 0.3); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.pl-send:active, .pl-play:active { transform: scale(0.98); }
+.pl-online { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -6px 0 12px; font-size: 14px; font-weight: 600; color: var(--text); }
+.pl-online.hidden { display: none; }
+@media (orientation: portrait) { .pl-online.few { display: none; } }
+.pl-online i { width: 8px; height: 8px; border-radius: 50%; background: var(--sb); animation: online-ping 2s ease-out infinite; }
+.pl-legal { position: fixed; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom)); font-size: 11px; color: rgba(238, 242, 245, 0.45); }
+
+/* Landing board loading state: spinner until the weekly top 5 arrives */
+.pl-spin { display: none; width: 22px; height: 22px; margin: 18px auto; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.18); border-top-color: var(--accent); animation: pl-spin 0.8s linear infinite; }
+.pl-board.loading .pl-spin { display: block; }
+.pl-board.loading ol { display: none; }
+@keyframes pl-spin { to { transform: rotate(360deg); } }
+.pl-send svg, .pl-play svg { width: 20px; height: 20px; flex: none; }
+/* Secondary link: open the phone controller page instead of playing on the phone */
+.pl-pad { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 6px; font-size: 13px; font-weight: 600; line-height: 1.3;
+  color: var(--accent); text-decoration: none; text-align: center; }
+.pl-pad svg { width: 18px; height: 18px; flex: none; }
+
+/* Debug overlay panel (Settings > Debug) */
+.debug-panel { position: absolute; left: 14px; top: 132px; width: 430px; padding: 8px 10px;
+  background: rgba(8, 10, 14, 0.78); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px;
+  color: #e8eaed; font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.debug-title { font-weight: 700; letter-spacing: 0.06em; margin-bottom: 6px; opacity: 0.8; }
+.debug-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.debug-wheel { display: flex; gap: 6px; align-items: flex-start; }
+.debug-wheel canvas { width: 48px; height: 48px; flex: none; }
+.debug-summary { margin-top: 6px; opacity: 0.85; }
+@media (max-width: 760px) { .debug-panel { width: 300px; font-size: 9px; } }
+
+/* Controls screen */
+.modal.help { width: min(820px, 94vw); }
+.help .modal-head { gap: 12px; }
+.help .modal-head > span { flex: 1; }
+.help-tabs { display: flex; gap: 4px; }
+.help-tabs button { font: 700 12px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); background: rgba(255, 255, 255, 0.08); border: 0; padding: 7px 12px; cursor: pointer; }
+.help-tabs button:hover { background: rgba(255, 255, 255, 0.14); }
+.help-tabs button.on { background: var(--accent); color: #05070a; }
+.help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; padding: 14px 16px 16px; }
+.help-group { padding: 12px 14px 10px; background: rgba(255, 255, 255, 0.04); }
+.help-group h3 { margin: 0 0 8px; font: 700 11px var(--font); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+.help-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 13px; color: var(--text); }
+.help-row > span:last-child { color: rgba(238, 242, 245, 0.85); line-height: 1.25; }
+.hk { display: flex; gap: 3px; flex: none; min-width: 76px; }
+.hk kbd { font: 700 11px var(--font); color: #05070a; min-width: 14px; text-align: center; padding: 2px 6px; background: rgba(238, 242, 245, 0.88); }
+.hk.p { display: none; }
+.help-modal.pad .hk.k { display: none; }
+.help-modal.pad .hk.p { display: flex; min-width: 92px; }
+.help-modal.pad .hk.p kbd { background: var(--accent); }
+.help-modal.pad .help-row.key-only { opacity: 0.4; }
+.help-modal.pad .help-row.key-only .hk.p::before { content: 'keyboard'; font-size: 11px; color: var(--dim); }
+/* Phone tab: its own list in place of the keyboard / controller one */
+.help-modal .help-phone, .help-modal.phone .help-keys { display: none; }
+.help-modal.phone .help-phone { display: grid; }
+.help-modal .help-edit, .help-modal.editing .help-keys, .help-modal.phone .help-edit { display: none; }
+.help-modal.editing:not(.phone) .help-edit { display: grid; }
+.help-modal.phone .help-custom, .help-reset[hidden] { display: none; }
+/* Same look as the home menu: separate dark cards with big titles, keys on the left, what they do on the right. */
+.help-modal .modal.help { width: min(1040px, 94vw); max-height: 88vh; background: none; box-shadow: none; gap: 6px; }
+.help-modal .modal-head { padding: 0; border: 0; font-size: 34px; letter-spacing: 0.02em; }
+.help-modal .modal-head > span { text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
+.help-modal .help-tabs button { padding: 9px 18px; font-size: 15px; letter-spacing: 0.05em; background: rgba(10, 14, 20, 0.86); }
+.help-modal .help-tabs button:hover { background: rgba(30, 38, 48, 0.95); }
+.help-modal .help-tabs button.on { color: #05070a; background: var(--accent); }
+.help-modal .modal-close { width: 40px; height: 40px; background: rgba(10, 14, 20, 0.86); }
+.help-modal .help-grid { gap: 6px; padding: 0; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.help-modal .help-group { padding: 18px 20px 12px; background: rgba(10, 14, 20, 0.86); }
+.help-modal .help-group h3 { margin: 0 0 8px; font: 700 22px var(--font); letter-spacing: 0.02em; color: var(--text); }
+.help-modal .help-row { justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.help-modal .help-row:last-child { border-bottom: 0; }
+.help-modal .help-row > span:last-child { margin-left: auto; text-align: right; font-weight: 600; }
+.help-modal .hk { min-width: 0; align-items: center; }
+.help-modal .hk kbd { padding: 1px 6px; }
+/* Keyboard tab: the controller button sits beside the keys as plain text, as on the home screen. */
+.help-modal:not(.pad):not(.editing) .help-keys .hk.p { display: flex; gap: 6px; font-size: 11px; color: var(--dim); }
+.help-modal:not(.pad):not(.editing) .help-keys .hk.p kbd { padding: 0; font-weight: 400; color: var(--dim); background: none; }
+.help-modal:not(.pad):not(.editing) .help-keys .hk.p kbd + kbd::before { content: '/ '; }
+.help-modal .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 0; border: 0; font-size: 13px; color: var(--text); letter-spacing: 0.08em; }
+.help-modal .help-foot kbd { margin-right: 6px; padding: 2px 8px; font: 700 12px var(--font); color: #05070a; background: var(--accent); }
+.help-modal .help-foot kbd + kbd { margin-left: -2px; }
+.help-modal .modal-foot .settings-btn { margin: 0; padding: 9px 16px; font-size: 13px; background: rgba(10, 14, 20, 0.86); }
+.help-modal .modal-foot .settings-btn:hover, .help-modal .modal-foot .settings-btn:focus-visible { color: #05070a; background: var(--accent); }
+.help-modal.editing .modal-foot .help-custom, .help-modal .modal-foot .help-done { color: #05070a; background: var(--accent); }
+.keybinds-modal { z-index: 70; } /* over the home menu */
+/* Settings in the same style: a big title, then each section as its own dark card with a large header. */
+.settings-modal .modal { width: min(680px, 94vw); max-height: 88vh; gap: 6px; background: none; box-shadow: none; }
+.settings-modal .modal-head { padding: 0; border: 0; font-size: 34px; letter-spacing: 0.02em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
+.settings-modal .modal-close { width: 40px; height: 40px; background: rgba(10, 14, 20, 0.86); }
+.settings-modal .modal-body { padding: 0; }
+.settings-modal .modal-body .lil-gui { --widget-color: rgba(255, 255, 255, 0.07); --hover-color: rgba(255, 255, 255, 0.12); --focus-color: rgba(255, 255, 255, 0.16);
+  --number-color: var(--accent); --font-size: 13px; --widget-height: 26px; --spacing: 6px; --padding: 6px; --title-background-color: transparent; }
+.settings-modal .lil-gui.lil-root > .lil-title { display: none; }
+/* Loose settings at the top share one card. */
+.settings-modal .lil-root > .lil-children > .lil-controller { margin: 0; padding: 4px 20px; background: rgba(10, 14, 20, 0.86); }
+.settings-modal .lil-root > .lil-children > .lil-controller:first-child { padding-top: 14px; }
+.settings-modal .lil-root > .lil-children > .lil-controller:has(+ .lil-gui) { padding-bottom: 14px; }
+.settings-modal .lil-root > .lil-children > .lil-gui { margin-top: 6px; padding: 0 20px; background: rgba(10, 14, 20, 0.86); border: 0; }
+.settings-modal .lil-root > .lil-children > .lil-gui:first-child { margin-top: 0; }
+.settings-modal .lil-root > .lil-children > .lil-gui > .lil-title { height: auto; padding: 14px 0; font: 700 22px var(--font); line-height: 1.2; letter-spacing: 0.02em;
+  text-transform: uppercase; color: var(--text); background: none; border: 0; }
+.settings-modal .lil-root > .lil-children > .lil-gui > .lil-title:hover,
+.settings-modal .lil-root > .lil-children > .lil-gui > .lil-title:focus-visible { color: var(--accent); }
+.settings-modal .lil-gui .lil-title:focus { text-decoration: none; outline: none; }
+.settings-modal .lil-root > .lil-children > .lil-gui > .lil-children { padding: 0 0 14px; }
+.settings-modal .lil-controller { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.settings-modal .lil-controller:last-child { border-bottom: 0; }
+.settings-modal .lil-controller .lil-name { font-weight: 600; color: rgba(238, 242, 245, 0.85); }
+.settings-modal .modal-foot { padding: 4px 0 0; border: 0; font-size: 13px; color: var(--text); letter-spacing: 0.08em; }
+.settings-modal .modal-foot kbd, .help-modal .help-foot kbd { margin-right: 6px; padding: 2px 8px; font: 700 12px var(--font); color: #05070a; background: var(--accent); }
+@media (max-width: 700px) { .settings-modal .modal-head { font-size: 26px; } }
+@media (max-width: 700px) { .help-modal .modal-head { flex-wrap: wrap; font-size: 26px; } .help-modal .help-grid { grid-template-columns: 1fr; } }
+.help-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* Rebinding: each slot is a button; the one waiting for a key blinks. */
+.bind-row .hk.k { min-width: 150px; }
+.help-modal.pad .bind-row .hk.p { min-width: 112px; }
+.hk button.bind { font: 700 11px var(--font); color: #05070a; min-width: 38px; text-align: center; padding: 2px 6px; background: rgba(238, 242, 245, 0.88); border: 0; cursor: pointer; }
+.help-modal.pad .hk.p button.bind { background: var(--accent); }
+.hk button.bind:hover { outline: 1px solid var(--accent); outline-offset: 1px; }
+.hk button.bind.empty, .help-modal.pad .hk.p button.bind.empty { color: var(--dim); background: transparent; outline: 1px dashed rgba(255, 255, 255, 0.3); outline-offset: -1px; }
+.hk button.bind.listen, .help-modal.pad .hk.p button.bind.listen { color: #05070a; background: #ffd23f; animation: bind-wait 0.9s ease-in-out infinite; }
+@keyframes bind-wait { 50% { opacity: 0.45; } }
+.hk.ph { display: flex; min-width: 92px; }
+.hk.ph kbd { background: var(--accent); white-space: nowrap; }
+
+/* Slow-machine tips */
+.slow-tips .modal-body { padding: 12px 18px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.slow-tips .modal-body p { margin: 0 0 10px; }
+.slow-tips .modal-body ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.slow-tips .modal-body i { color: var(--accent); font-style: normal; }
+.slow-tips .modal-foot { display: flex; align-items: center; gap: 12px; }
+
+/* Phone controller pairing screen */
+.phone-pair .modal-body { display: flex; gap: 18px; align-items: center; padding: 16px; }
+.pp-qr { flex: 0 0 188px; height: 188px; padding: 8px; background: #fff; }
+.pp-qr svg { display: block; width: 100%; height: 100%; }
+.pp-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
+.pp-text ol { margin: 0 0 10px; padding-left: 18px; }
+.pp-text li { margin-bottom: 4px; }
+.pp-code-row { color: var(--dim); font-size: 12px; }
+.pp-url { color: var(--text); word-break: break-all; }
+.pp-code { color: var(--accent); font-size: 18px; letter-spacing: 0.18em; margin-left: 2px; }
+.pp-status { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-weight: 600; }
+.pp-status i { flex: 0 0 9px; height: 9px; border-radius: 50%; background: var(--slow); animation: pp-pulse 1.2s ease-in-out infinite; }
+.pp-status.ok i { background: var(--sb); animation: none; }
+.pp-status.bad i { background: var(--behind); animation: none; }
+@keyframes pp-pulse { 50% { opacity: 0.3; } }
+.phone-btn.on { color: #05070a; background: var(--sb); }
+@media (max-width: 520px) { .phone-pair .modal-body { flex-direction: column; } }
+
+/* Home screen: before the game loads, over the loading screen's picture */
+#loader.ld-behind .ld-card { visibility: hidden; }
+.home { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center;
+  padding: 0 clamp(20px, 5vw, 80px); overflow-y: auto; font-family: var(--font); color: var(--text); transition: opacity 0.4s; background: #05070a; }
+/* Set here, not in the loader's own styles: those go when the loader is removed. */
+html.winter { --home-bg: url('/home/winter-background-blur.webp'); }
+/* The backdrop: a pre-blurred photo (a live CSS blur leaves dark edges on phones), darkened so it does not compete with the tiles. */
+.home::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(rgba(5, 7, 10, 0.55), rgba(5, 7, 10, 0.72)), var(--home-bg, url('/home/background-blur.webp')) 60% 40% / cover no-repeat; }
+.home.fade { opacity: 0; pointer-events: none; }
+.winter .home-tile-head span { text-shadow: 0 0 4px rgba(5, 7, 10, 0.95), 0 0 10px rgba(5, 7, 10, 0.8); } /* over the tree lights */
+/* Winter holidays: falling snow behind the menu (over the backdrop) and string lights along the top edge. */
+.home-snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+/* Solid header buttons, so flakes behind them don't show through. */
+.winter :is(.home-tab, .home-signin, .home-me, .home-github, .home-langdd .dd-btn):not(.on, :hover, :focus-visible, [aria-expanded='true']) { background-color: #0c1219; }
+@media (min-width: 641px) { .winter .home-drivers, .winter .home-live { background-color: #0c1219; } }
+.home-lights { position: fixed; top: 0; left: 0; right: 0; height: 16px; display: flex; justify-content: space-between; padding: 0 12px; overflow: hidden; pointer-events: none;
+  border-top: 2px solid #17261f; }
+.home-lights i { width: 6px; height: 9px; flex: none; border-radius: 40% 40% 50% 50%; background: var(--bulb); box-shadow: 0 0 9px 1px var(--bulb); animation: home-bulb 3s ease-in-out infinite; }
+.home-lights i:nth-child(4n + 1) { --bulb: #ffc53d; }
+.home-lights i:nth-child(4n + 2) { --bulb: #ff4d4d; animation-delay: -0.8s; }
+.home-lights i:nth-child(4n + 3) { --bulb: #2ee86b; animation-delay: -1.6s; }
+.home-lights i:nth-child(4n) { --bulb: #00c2b8; animation-delay: -2.4s; }
+@keyframes home-bulb { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .home-lights i { animation: none; } }
+.fz-logo { display: block; height: 100%; width: auto; }
+.home-mark { flex: none; align-self: center; margin: 0; position: absolute; top: 18px; left: clamp(20px, 3vw, 40px); height: 48px; } /* same place and size as .ld-home-mark in index.html */
+/* Auto margins centre it when it fits and keep the top reachable when it doesn't (justify-content: center would not). */
+.home-col { width: min(1040px, 100%); margin: auto 0; display: flex; flex-direction: column; gap: 6px; padding: 72px 0 24px; }
+.home-top { display: flex; align-items: stretch; gap: 4px; } /* the counts and sign-in match the tabs' height */
+/* Total drivers and how many are online (any track); wraps under the brand when the row is full. */
+.home-stats { flex: 1 0 auto; display: flex; justify-content: flex-end; gap: 4px; }
+.home-drivers, .home-live { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; white-space: nowrap; background: rgba(10, 14, 20, 0.82); }
+.home-drivers b { color: var(--accent); font-variant-numeric: tabular-nums; text-align: right; }
+/* New drivers: the number glows as it rolls on. */
+.home-drivers.bump b { animation: home-bump 1.2s ease-out; }
+@keyframes home-bump { 20% { color: #fff; text-shadow: 0 0 10px rgba(0, 194, 184, 0.95); } }
+.home-drivers[hidden], .home-live[hidden] { display: none; }
+.home-live > i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: home-ping 2s ease-out infinite; }
+@keyframes home-ping { 0% { box-shadow: 0 0 0 0 rgba(0, 194, 184, 0.6); } 80%, 100% { box-shadow: 0 0 0 7px rgba(0, 194, 184, 0); } }
+.home button { font-family: var(--font); }
+.home-tabs { display: flex; gap: 4px; }
+.home-tab { padding: 9px 18px; font-weight: 700; font-size: 15px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+  color: var(--text); background: rgba(10, 14, 20, 0.82); border: 0; cursor: pointer; }
+.home:not(.kbd) .home-tab:not(.on):hover, .home-tab:not(.on):focus-visible { outline: none; background: rgba(30, 38, 48, 0.95); }
+.home-tab.on { cursor: default; }
+.home-tab.on:focus-visible { outline: none; box-shadow: inset 0 -3px 0 #05070a; }
+.home-tab.on { color: #05070a; background: var(--accent); }
+/* Every tab's view is the same height (the Home grid's), so the tabs never move when switching. */
+.home-views { --row1: clamp(220px, 34vh, 300px); --row2: var(--row1); height: calc(var(--row1) + var(--row2) + 6px); }
+.home-view { display: none; }
+.home-view.on { display: grid; height: 100%; min-height: 0; animation: home-in 0.25s ease; }
+@keyframes home-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.home-view[data-view='tracks'].on, .home-view[data-view='board'].on { display: flex; flex-direction: column; gap: 6px; }
+/* Home: Time trial (wide) and the daily challenge on top; career and multiplayer below. */
+.home-modes { grid-template-columns: 1fr 0.75fr 1.25fr; grid-template-rows: var(--row1) var(--row2); gap: 6px; } /* daily challenge ~42% wide, career a third */
+.home-trial, .home-wide { grid-column: span 2; }
+.home-tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  gap: 10px; padding: 20px 22px 22px; text-align: left; font: 600 14px var(--font); color: var(--text); background: #0b0f14; border: 0; border-radius: 0; }
+.home-img { position: absolute; inset: 0; z-index: -2; background: center / cover no-repeat; transform: scale(1.02); transition: transform 0.6s ease, filter 0.3s; }
+/* Time trial: the picture sits high, so the subtitle reads against the dark treeline instead of the bright sky. */
+.home-trial .home-img { background-position: center 70%; }
+.home-tile::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(5, 7, 10, 0.72) 0%, rgba(5, 7, 10, 0.12) 46%, rgba(5, 7, 10, 0.18) 60%, rgba(5, 7, 10, 0.72) 100%); }
+/* The tile in play: a bar in its colour along the bottom. */
+.home-tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--tile, var(--accent));
+  transform: scaleY(0); transform-origin: bottom; transition: transform 0.15s; }
+.home:not(.kbd) button.home-tile:hover::after, button.home-tile:focus-visible::after { transform: scaleY(1); }
+.home-tile-head b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: clamp(26px, 2.5vw, 34px); line-height: 1; letter-spacing: 0.01em; text-transform: uppercase; }
+.home-track .home-tile-head b { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.55); } /* names over the layout drawing */
+.home-trial .home-tile-head b, .home-wide .home-tile-head b { font-size: clamp(34px, 3.6vw, 48px); }
+.home-tile-head b .flag { width: 26px; height: auto; border-radius: 2px; }
+.home-tile-head span { display: block; margin-top: 8px; font-size: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: rgba(238, 242, 245, 0.85); }
+.home:not(.kbd) button.home-tile:hover .home-img, button.home-tile:focus-visible .home-img { transform: scale(1.06); }
+button.home-tile { cursor: pointer; }
+button.home-tile:focus-visible { outline: none; }
+.home-chip { padding: 4px 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #05070a; background: var(--accent); }
+.home-tile.soon { cursor: not-allowed; }
+.home-tile.soon .home-img { filter: grayscale(0.85) brightness(0.6) contrast(0.9); }
+/* Not out yet: diagonal stripes over the picture, like a closed pit lane. */
+.home-tile.soon::before {
+  background: repeating-linear-gradient(135deg, rgba(5, 7, 10, 0.22) 0 9px, rgba(255, 255, 255, 0.03) 9px 18px),
+    linear-gradient(180deg, rgba(5, 7, 10, 0.72) 0%, rgba(5, 7, 10, 0.25) 50%, rgba(5, 7, 10, 0.75) 100%); }
+.home-tile.soon .home-tile-head { opacity: 0.7; }
+.home-tile.soon .home-chip { color: var(--text); background: rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); }
+.home-chip i { font-style: normal; }
+.home-soon-row { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; } /* chip and Discord button share one height */
+/* Multiplayer tile: the button and, while drivers wait in open lobbies, a live pill beside it. */
+.home-mp-go { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }
+.home-waiting { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #2ee86b; background: rgba(5, 7, 10, 0.72); box-shadow: inset 0 0 0 1px rgba(46, 232, 107, 0.6); backdrop-filter: blur(6px); }
+.home-waiting[hidden] { display: none; }
+.home-waiting i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: home-waiting-pulse 1.6s ease-out infinite; }
+.home-public em.waiting { color: #2ee86b; }
+.home-waiting.enter { animation: home-waiting-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.home-waiting.bump b { display: inline-block; animation: home-waiting-bump 0.4s ease-out; }
+@keyframes home-waiting-in { from { opacity: 0; transform: translateX(-8px) scale(0.85); } }
+@keyframes home-waiting-bump { 40% { transform: scale(1.18); color: #fff; } }
+@keyframes home-waiting-pulse { 0% { box-shadow: 0 0 0 0 rgba(46, 232, 107, 0.7); } 70%, 100% { box-shadow: 0 0 0 7px rgba(46, 232, 107, 0); } }
+@media (prefers-reduced-motion: reduce) { .home-waiting i, .home-waiting.enter, .home-waiting.bump b { animation: none; } }
+/* Get notified: a link out to Discord, in Discord's own colour. */
+.home-notify { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; text-decoration: none; color: #fff; background: #5865f2; cursor: pointer; }
+.home-notify svg { width: 15px; height: 15px; flex: none; }
+.home:not(.kbd) .home-notify:hover, .home-notify:focus-visible { outline: none; background: #4752c4; }
+/* Track screen: one big card per circuit, its picture and layout. */
+.home-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.home-back { padding: 7px 14px; font-weight: 700; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text);
+  background: rgba(10, 14, 20, 0.82); border: 0; cursor: pointer; }
+.home:not(.kbd) .home-back:hover, .home-back:focus-visible { outline: none; background: var(--accent); color: #05070a; }
+.home-tracks { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(150px, 1fr); gap: 6px;
+  overflow-y: auto; scrollbar-width: thin; }
+.home-track .home-map { position: absolute; z-index: -1; right: 22px; top: 50%; width: 34%; max-width: 190px; aspect-ratio: 1; transform: translateY(-50%);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7)); }
+.home-map svg { width: 100%; height: 100%; overflow: visible; }
+.home-map path { fill: none; stroke: rgba(255, 255, 255, 0.95); stroke-width: 3.6; stroke-linejoin: round; }
+.home:not(.kbd) .home-track:hover .home-map path, .home-track:focus-visible .home-map path { stroke: var(--tile); }
+.home-map circle { fill: #fff; }
+.home-track .home-len { display: inline-block; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.home-new { display: inline-block; vertical-align: middle; margin: 8px 0 0 10px; padding: 3px 8px; border-radius: 3px; font: 800 12px var(--font); font-style: normal;
+  letter-spacing: 0.16em; text-transform: uppercase; color: #05070a; background: #ffd23f; text-shadow: none; }
+.home-track .home-chip { padding: 8px 22px; font-size: 17px; letter-spacing: 0.14em; }
+/* Leaderboard */
+.home-switch-row { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.home-board-total { font-style: normal; font-size: 13px; letter-spacing: 0.1em; color: #05070a; background: var(--accent); padding: 3px 9px; }
+.home-board-total:empty { display: none; }
+.home-pill { display: flex; align-items: center; gap: 8px; padding: 7px 14px; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text); background: rgba(10, 14, 20, 0.82); border: 0; cursor: pointer; }
+.home-pill .flag { width: 18px; height: auto; border-radius: 2px; }
+.home:not(.kbd) .home-pill:not(.on):hover, .home-pill:not(.on):focus-visible { outline: none; background: rgba(30, 38, 48, 0.95); }
+.home-pill.on { cursor: default; }
+.home-pill.on:focus-visible { outline: none; box-shadow: inset 0 -3px 0 #05070a; }
+.home-pill.on { color: #05070a; background: var(--accent); }
+.home-filter-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 0 0 8px; }
+.home-season-row, .home-input-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.home-filter-row .home-input-row { margin-left: auto; } /* seasons left, devices right */
+.home-input { display: flex; align-items: center; gap: 6px; padding: 5px 11px; font: 700 12px var(--font); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text); background: rgba(10, 14, 20, 0.8); border: 0; cursor: pointer; }
+.home-input:not(.on):hover, .home-input:not(.on):focus-visible { outline: none; background: rgba(30, 38, 48, 0.95); }
+.home-input.on { color: #05070a; background: var(--accent); cursor: default; }
+.home-board { flex: 1; min-height: 0; display: flex; flex-direction: column; background: rgba(10, 14, 20, 0.86); }
+.home-board-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 22px 14px; scrollbar-width: thin; }
+.home-board-list li.me, .home-board-me { background: rgba(0, 194, 184, 0.16); box-shadow: inset 4px 0 0 var(--accent); }
+.home-board-list li.me span, .home-board-me span { color: var(--accent); }
+.home-board-me { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; padding: 10px 26px; font-size: 17px;
+  border-top: 1px solid rgba(0, 194, 184, 0.5); }
+.home-board-me[hidden] { display: none; }
+.home-board-me small { grid-column: 1 / -1; margin-top: -4px; font-size: 13px; font-weight: 500; color: var(--dim); }
+.home-board-me small .board-link { font-size: inherit; }
+.home-board-me span { font-weight: 700; }
+.home-board-me b { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.home-board-me i { padding: 1px 6px; font: 700 10px var(--font); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase;
+  color: #05070a; background: var(--accent); }
+.home-board-me em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.home-board-list { list-style: none; margin: 0; padding: 0; }
+.home-board-list li { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 12px; padding: 7px 14px 7px 16px; font-size: 17px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.home-board-list li span { font-weight: 700; color: var(--dim); }
+.home-board-list li:nth-child(-n + 3) span { color: var(--accent); }
+.home-board-list li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-board-list li em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Rankings rows: races beside the rating, a crown or medal on the top three, and a click opens the driver's card. */
+.home-board-list li.rk { grid-template-columns: 36px 1fr auto 64px; cursor: pointer; }
+.home-board-list li.rk em { text-align: right; }
+.home-board-list li.rk span { color: var(--dim); }
+.home-board-list li.rk.top span { color: var(--accent); }
+.home-board-list li.rk small { font-size: 13px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+.home-board-list li.rk:hover, .home-board-list li.rk:focus-visible { outline: none; background: rgba(255, 255, 255, 0.06); }
+.home-board-list li.rk.me:hover { background: rgba(0, 194, 184, 0.22); }
+.podium { width: 18px; height: 18px; margin-left: 8px; vertical-align: -3px; }
+.podium.big { width: 44px; height: 44px; margin: 0; vertical-align: 0; }
+.driver-card { display: flex; flex-direction: column; gap: 14px; min-width: min(460px, 80vw); }
+.driver-card-head { display: flex; align-items: center; gap: 14px; }
+.driver-card-head b { display: block; font-size: 40px; line-height: 1; font-weight: 800; }
+.driver-card-head span { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.home-board-status { padding-top: 12px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+/* Community: player-made tracks, and for admins the ones to review. */
+.home-com-root { flex: 1; height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.home-tracks[hidden], .home-com-root[hidden] { display: none; }
+.home-com-card { background: linear-gradient(135deg, rgba(0, 194, 184, 0.35), rgba(10, 14, 20, 0.9)); }
+.home-com-tabs { margin-left: 0; }
+.home-pill[hidden] { display: none; }
+.home-count { display: inline-block; min-width: 18px; margin-left: 8px; padding: 1px 5px; font: 800 12px/16px var(--font); text-align: center; letter-spacing: 0; color: #05070a; background: #ffd23f; }
+.home-pill .home-count { margin-left: 0; }
+.home-count[hidden] { display: none; }
+.home-com-search { flex: 0 1 260px; min-width: 0; margin-left: auto; padding: 8px 12px; font: 600 14px var(--font); color: var(--text); background: rgba(10, 14, 20, 0.82); border: 0; border-radius: 0; }
+.home-com-search::placeholder { color: var(--dim); }
+.home-com-search:focus-visible { outline: none; box-shadow: inset 0 -3px 0 var(--accent); }
+.home-com-make { padding: 7px 14px; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; color: #05070a; background: var(--accent); }
+.home:not(.kbd) .home-com-make:hover, .home-com-make:focus-visible { outline: none; background: #fff; }
+.home-com-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.home-com-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-rows: minmax(210px, auto); gap: 6px; }
+.home-com { gap: 14px; padding: 16px 18px 20px; background: rgba(10, 14, 20, 0.86); }
+.home-com .home-tile-head { max-width: 62%; }
+.home-com .home-tile-head b { font-size: 24px; overflow-wrap: anywhere; }
+.home-com .home-tile-head .home-com-by { margin-top: 6px; font-size: 13px; text-transform: none; letter-spacing: 0.02em; }
+.home-com .home-map { position: absolute; z-index: -1; right: 16px; top: 14px; width: 33%; max-width: 120px; aspect-ratio: 1; }
+.home-com .home-map path { stroke-width: 3; }
+.home:not(.kbd) button.home-com:hover .home-map path, button.home-com:focus-visible .home-map path { stroke: var(--tile); }
+.home-com-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.home-com-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+.home-com-facts .home-com-plays { color: var(--text); }
+.home-com-state { font: 700 12px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.home-com-state.waiting { color: #ffd23f; }
+.home-com-acts { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+.home-com-act { padding: 7px 11px; font-size: 13px; font-weight: 700; color: var(--text); background: rgba(255, 255, 255, 0.1); border: 0; cursor: pointer; }
+.home-com-act.yes { color: #05070a; background: var(--accent); }
+.home-com-act.no { color: #ff8a8a; }
+.home:not(.kbd) .home-com-act:hover, .home-com-act:focus-visible { outline: none; color: #05070a; background: #fff; }
+.home-com-review.gone { opacity: 0.5; }
+/* Settings: one card per setting. */
+.home-settings { grid-template-columns: 1fr 1fr 1.3fr; gap: 6px; align-items: stretch; }
+.home-card { min-height: 0; overflow-y: auto; padding: 20px 22px; background: rgba(10, 14, 20, 0.86); }
+.home-card h3 { margin: 0; font-size: 26px; letter-spacing: 0.02em; text-transform: uppercase; }
+.home-card p { margin: 6px 0 16px; font-size: 13px; color: var(--dim); }
+.home-options { display: flex; flex-direction: column; gap: 4px; }
+.home-option { padding: 10px 14px; text-align: left; font-weight: 700; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
+  background: rgba(255, 255, 255, 0.06); border: 0; border-left: 4px solid transparent; cursor: pointer; }
+.home:not(.kbd) .home-option:hover, .home-option:focus-visible { outline: none; background: rgba(255, 255, 255, 0.12); }
+.home-option.on { border-left-color: var(--accent); background: rgba(0, 194, 184, 0.16); }
+.home-keys { display: flex; flex-direction: column; gap: 2px; }
+.home-steer .steer-switch button { touch-action: pan-y; }
+.home-steer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 15px; }
+.home-key { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.home-key span { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; }
+.home-key kbd { padding: 1px 6px; font: 700 11px var(--font); color: #05070a; background: rgba(238, 242, 245, 0.88); }
+.home-customize { display: flex; width: 100%; justify-content: space-between; align-items: center; margin: 0 0 12px; padding: 12px 14px; font: inherit; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-left: 3px solid var(--accent); cursor: pointer; }
+.home-customize b { font-weight: 700; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
+.home-customize span { font-size: 12px; color: var(--dim); }
+.home:not(.kbd) .home-customize:hover, .home-customize:focus-visible { outline: none; background: rgba(255, 255, 255, 0.12); }
+.home-key em { margin-left: 6px; font-style: normal; font-size: 11px; color: var(--dim); }
+.home-key b { font-weight: 600; text-align: right; color: rgba(238, 242, 245, 0.85); }
+.home-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.home-foot * { white-space: nowrap; } /* whole items wrap on narrow windows, never their words */
+.home-hint { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.home-hint kbd { padding: 2px 8px; font: 700 12px var(--font); color: #05070a; background: var(--accent); }
+.home-hint kbd:not(:first-child) { margin-left: 10px; }
+.home-links { display: flex; gap: 18px; margin-left: auto; }
+.home-links a { font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(238, 242, 245, 0.55); text-decoration: none; }
+.home:not(.kbd) .home-links a:hover, .home-links a:focus-visible { outline: none; color: var(--text); }
+.home.touch .home-hint { display: none; }
+.home-cta { padding: 10px 26px; font: 700 18px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: #05070a; background: var(--accent);
+  border: 0; border-radius: 0; cursor: pointer; }
+.home:not(.kbd) .home-cta:hover, .home-cta:focus-visible { outline: none; filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(0, 194, 184, 0.35); }
+.home-cta.ghost { color: var(--text); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); padding: 10px 20px; }
+/* Phones, after picking a track: plays best on a laptop. The track's picture, then the phone landing's choices. */
+.home-note { display: none; }
+.home-note.on { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(3, 5, 8, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: home-fade 0.2s ease; }
+.home-note-card { position: relative; width: min(440px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+  background: #0b0f14; animation: home-in 0.25s ease; }
+.home-note-art { position: relative; flex: none; display: flex; align-items: flex-end; min-height: 150px; padding: 16px 20px; background: center / cover no-repeat;
+  box-shadow: inset 0 -6px 0 var(--tile, var(--accent)); }
+.home-note-art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 7, 10, 0.1) 30%, rgba(5, 7, 10, 0.8)); }
+.home-note-art b { position: relative; display: flex; align-items: center; gap: 10px; font-size: 24px; letter-spacing: 0.01em; text-transform: uppercase; }
+.home-note-art b .flag { width: 24px; height: auto; border-radius: 2px; }
+.home-note-body { display: flex; flex-direction: column; padding: 18px 20px 20px; }
+.home-note-body h3 { margin: 0; font-size: 26px; line-height: 1.05; letter-spacing: 0.01em; text-transform: uppercase; }
+.home-note-body p { margin: 8px 0 16px; font-size: 14px; line-height: 1.4; color: rgba(238, 242, 245, 0.7); }
+.home-note-acts { display: flex; flex-direction: column; gap: 6px; }
+.home-note-acts .home-cta { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px 16px; font-size: 16px; }
+.home-note-acts svg { width: 20px; height: 20px; flex: none; }
+.home-note-pad { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent); text-decoration: none; }
+.home-note-pad svg { width: 20px; height: 20px; }
+.home-note-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; font-size: 24px; line-height: 1; color: var(--text);
+  background: rgba(5, 7, 10, 0.6); border: 0; cursor: pointer; }
+.home:not(.kbd) .home-note-close:hover, .home-note-close:focus-visible, .home-note-pad:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+/* Phones: each setting is one row with its value; tapping it opens a bottom sheet with the choices. */
+.home-pick, .home-sheet { display: none; }
+.home-sheet.on { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.55); animation: home-fade 0.2s ease; }
+.home-sheet-panel { width: 100%; max-height: 80vh; overflow-y: auto; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); background: #0d1218;
+  border-top: 3px solid var(--accent); animation: home-up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.home-sheet-panel > i { display: block; width: 44px; height: 4px; margin: 0 auto 12px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+.home-sheet-panel h4 { margin: 0 0 12px; font-size: 22px; letter-spacing: 0.04em; text-transform: uppercase; }
+.home-sheet .home-option { padding: 14px 16px; font-size: 17px; }
+@keyframes home-up { from { transform: translateY(100%); } to { transform: none; } }
+/* Every dropdown menu (.sheet) on phones (the in-game track menu stays a dropdown: its panel's backdrop-filter traps position: fixed): a full-width sheet up from the bottom over a dimmed page, like the settings sheet. */
+.dd-menu .sheet-title { display: none; }
+@media (max-width: 640px) {
+  .dd.open::after { content: ''; position: fixed; inset: 0; z-index: 94; background: rgba(0, 0, 0, 0.55); animation: home-fade 0.2s ease; }
+  .dd.open .sheet { position: fixed; inset: auto 0 0 0; z-index: 95; width: auto; min-width: 0; max-width: none;
+    max-height: 75vh; overflow-y: auto; gap: 4px; padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); background: #0d1218;
+    box-shadow: inset 0 3px 0 var(--accent), 0 -12px 40px rgba(0, 0, 0, 0.5); animation: home-up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .sheet::before { content: ''; flex: none; align-self: center; width: 44px; height: 4px; margin: 0 0 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+  .sheet .sheet-title { display: block; margin: 0 0 6px; padding: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
+  .sheet .dd-opt { padding: 14px 16px; font-size: 16px; }
+}
+@keyframes home-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Phones, narrow and very short windows: "Soon" and the Discord logo alone. */
+.home.touch .home-chip i, .home.touch .home-notify span { display: none; }
+.home.touch .home-notify { padding: 4px 8px; }
+@media (max-width: 640px), (max-height: 450px) {
+  .home-chip i, .home-notify span { display: none; }
+  .home-notify { padding: 4px 8px; }
+}
+@media (max-width: 900px) { .home-settings { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; } .home-controls { grid-column: 1 / -1; } }
+/* Phones and narrow windows: stacked tiles, Time trial first. The menu fills the screen; each tab scrolls inside. */
+@media (max-width: 640px) {
+  .home-col { height: 100dvh; margin: 0; padding: 18px 0 12px; }
+  .home-top { flex-wrap: wrap; row-gap: 12px; }
+  .home-mark { position: static; height: 36px; }
+  /* The counts read as a status line under the brand, not a second row of buttons. */
+  .home-stats { flex-basis: 100%; justify-content: flex-start; gap: 16px; margin-top: -4px; }
+  .home-drivers, .home-live { padding: 0; font-size: 12px; background: none; }
+  .home-tabs { order: 1; flex-basis: 100%; }
+  .home-views { flex: 1; min-height: 0; height: auto; }
+  .home-view.on { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .home-tab { flex: 1; padding: 9px 8px; font-size: 13px; }
+  .home-modes { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(min-content, 1.4fr) minmax(min-content, 1fr) minmax(min-content, 1fr); }
+  .home-trial, .home-wide { grid-column: 1 / -1; }
+  .home-trial { min-height: 230px; }
+  .home-tile.soon { min-height: 140px; padding: 14px 16px 16px; }
+  .home-wide { min-height: 230px; }
+  .home-tile-head b { font-size: 21px; }
+  .home-tile-head span { font-size: 12px; }
+  .home-tracks { grid-template-columns: 1fr; grid-auto-rows: minmax(220px, 1fr); overflow-y: auto; scrollbar-width: none; }
+  .home-track .home-map { width: 30%; right: 16px; }
+  .home-switch-row { margin-left: 0; }
+  .home-com-search { order: 1; flex: 1 1 100%; margin-left: 0; font-size: 16px; } /* 16px: iOS zooms in on smaller fields */
+  .home-com-make { margin-left: auto; }
+  .home-board-list li { font-size: 15px; grid-template-columns: 26px 1fr auto; }
+  .home-board-list li.rk { grid-template-columns: 26px 1fr auto 52px; }
+  .home-settings { align-content: start; }
+  .home-board-scroll { padding: 6px 14px 12px; }
+  .home-board-me { grid-template-columns: 36px 1fr auto; padding: 10px 18px; font-size: 15px; }
+  .home-settings { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: max-content; } /* cards at full height; the tab scrolls */
+  .home-card { overflow: visible; }
+  .home-key b { min-width: 0; font-size: 12px; }
+  .home-hint { display: none; }
+  .home-links { width: 100%; margin-left: 0; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; }
+  .home-links a { white-space: nowrap; letter-spacing: 0.12em; } /* one line each; the row wraps whole links on small phones */
+}
+@media (max-width: 360px) {
+  .home-links { gap: 8px; }
+  .home-links a { font-size: 10px; letter-spacing: 0.05em; }
+}
+/* Short windows and landscape phones: the brand joins the tab row and the tiles share whatever height there is. */
+@media (max-height: 600px) and (min-width: 641px) {
+  .home { padding: 0 clamp(14px, 3vw, 40px); }
+  .home-col { height: 100dvh; padding: 10px 0 8px; gap: 5px; }
+  .home-mark { position: static; margin-right: 14px; height: 30px; }
+  .home-tab { padding: 7px 12px; font-size: 13px; }
+  .home-top { flex-wrap: wrap; row-gap: 5px; }
+  .home-drivers, .home-live { padding: 7px 12px; font-size: 12px; }
+  .home-views { flex: 1; min-height: 0; height: auto; }
+  .home-modes { grid-template-rows: 1fr 1fr; }
+  .home-tile { gap: 6px; padding: clamp(10px, 3vh, 20px) clamp(14px, 2vw, 22px) clamp(12px, 3.4vh, 22px); }
+  .home-tile-head b { font-size: clamp(19px, 5.4vh, 30px); }
+  .home-trial .home-tile-head b, .home-wide .home-tile-head b { font-size: clamp(26px, 8vh, 44px); }
+  .home-tile-head span { margin-top: 5px; font-size: clamp(11px, 3vh, 14px); }
+  .home-chip, .home-notify { font-size: 12px; }
+  .home-bar { padding: 2px 0; }
+  .home-back, .home-pill { padding: 6px 12px; font-size: 13px; }
+  .home-track .home-chip { padding: 6px 16px; font-size: 14px; }
+  .home-board-list li { padding: 5px 10px 5px 14px; font-size: 15px; }
+  .home-board-me { padding: 7px 26px; font-size: 15px; }
+  .home-settings { grid-template-columns: 1fr 1fr 1.3fr; grid-template-rows: none; }
+  .home-controls { grid-column: auto; }
+  .home-card { padding: 14px 16px; }
+  .home-card h3 { font-size: 20px; }
+  .home-card p { margin: 4px 0 10px; }
+  .home-foot { margin-top: 2px; }
+}
+/* Small landscape phones: a tighter header so the brand, tabs and both counts share one row. */
+@media (max-height: 600px) and (min-width: 641px) and (max-width: 760px) {
+  .home-mark { margin-right: 10px; height: 27px; }
+  .home-tab { padding: 6px 10px; font-size: 12px; }
+  .home-drivers, .home-live { gap: 6px; padding: 6px 9px; font-size: 11px; }
+}
+/* Phones (and very short windows): each setting is one row with its value; tapping it opens a bottom sheet. */
+@media (max-width: 640px), (max-height: 450px) {
+  .home-card .home-options { display: none; }
+  .home-pick { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 14px 16px; color: var(--text);
+    background: rgba(255, 255, 255, 0.08); border: 0; border-left: 4px solid var(--accent); cursor: pointer; }
+  .home-pick b { font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .home-pick span { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+  .home-pick span::after { content: ' \203A'; }
+  .home-card p { margin-bottom: 12px; }
+}
+@media (max-height: 450px) {
+  .home-pick { padding: 10px 14px; }
+  .home-pick span { white-space: nowrap; }
+  .home-card:not(.home-controls) p { display: none; }
+  .home-card h3 { margin-bottom: 10px; }
+  .home-sheet.on { justify-content: center; }
+  .home-sheet-panel { width: min(520px, 100%); max-height: 90vh; padding-top: 8px; }
+  .home-sheet-panel h4 { margin-bottom: 8px; font-size: 18px; }
+  .home-sheet .home-option { padding: 10px 14px; font-size: 15px; }
+  .home-sheet .home-options { display: grid; grid-template-columns: 1fr 1fr; }
+}
+/* Landscape phones: Graphics and Time of day stacked, Controls beside them. */
+@media (max-height: 450px) and (min-width: 641px) {
+  .home-settings { grid-template-columns: 1fr 1.2fr; grid-template-rows: 1fr 1fr; }
+  .home-controls { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Landscape phones: the note side by side, picture on the left. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-note-card { width: min(720px, 100%); flex-direction: row; }
+  .home-note-art { width: 42%; min-height: 0; }
+  .home-note-body { flex: 1; justify-content: center; padding: 16px 18px; }
+  .home-note-body h3 { font-size: 22px; padding-right: 30px; }
+  .home-note-body p { margin: 6px 0 12px; font-size: 13px; }
+  .home-note-acts .home-cta { padding: 11px 14px; font-size: 15px; }
+  .home-note-pad { margin-top: 10px; }
+}
+/* Home: Multiplayer step. Create a race or join one by its code, two cards side by side (stacked on phones). */
+.home-view[data-view='mp'].on { display: flex; flex-direction: column; gap: 6px; }
+.home-mp-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.home-mp-cards .home-card { display: flex; flex-direction: column; gap: 14px; }
+.home-mp-cards .home-card p { margin: 0; }
+.home-mp-cards .home-cta { margin-top: auto; align-self: flex-start; }
+.home-mp-tracks { display: flex; flex-wrap: wrap; gap: 4px; }
+.home-mp-track { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-weight: 700; font-size: 15px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-left: 4px solid transparent; cursor: pointer; }
+.home-mp-track .flag { width: 20px; height: auto; border-radius: 2px; }
+.home:not(.kbd) .home-mp-track:hover, .home-mp-track:focus-visible { outline: none; background: rgba(255, 255, 255, 0.12); }
+.home-mp-track.on { border-left-color: var(--accent); background: rgba(0, 194, 184, 0.16); }
+.home-switch { display: flex; align-items: center; gap: 12px; width: fit-content; font-size: 14px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; cursor: pointer; user-select: none; }
+.home-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+.home-switch input { display: none; }
+.home-switch span { position: relative; width: 42px; height: 22px; flex: none; background: rgba(255, 255, 255, 0.18); transition: background 0.15s; }
+.home-switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; background: #fff; transition: transform 0.15s; }
+.home-switch input:checked + span { background: var(--accent); }
+.home-switch input:checked + span::after { transform: translateX(20px); }
+.home-join { display: flex; gap: 6px; }
+.home-join input { flex: 1; width: 0; min-width: 0; padding: 10px 14px; font: 700 20px var(--font); letter-spacing: 0.3em; text-transform: uppercase; color: var(--text);
+  background: rgba(255, 255, 255, 0.06); border: 0; border-left: 4px solid rgba(255, 255, 255, 0.18); border-radius: 0; }
+.home-join input:focus { outline: none; border-left-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+.home-join input::placeholder { color: rgba(238, 242, 245, 0.35); letter-spacing: 0.12em; }
+.home-error { min-height: 18px; font-size: 13px; font-weight: 600; color: var(--slow); }
+/* Multiplayer page: Quick play big on the left; Create and Join stacked, smaller, on the right. */
+.home-mp-three { grid-template-columns: 1.25fr 1fr; grid-template-rows: auto auto; }
+.home-mp-three .home-online { grid-row: span 2; }
+.home-online h3 { font-size: clamp(30px, 3.2vw, 44px); }
+.home-online .home-cta { align-self: stretch; padding: 16px; font-size: 20px; text-align: center; }
+.home-mp-three .home-mp-small { gap: 10px; padding: 16px 18px; }
+.home-mp-small h3 { font-size: 20px; }
+.home-mp-small .home-mp-track { padding: 7px 11px; font-size: 13px; }
+.home-mp-small .home-switch { font-size: 12px; }
+.home-mp-small .home-cta { margin-top: 4px; }
+.home-tile-head b .home-new { margin: 0; }
+/* Play online: open public races, a row each. */
+.home-public { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.home-public li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 14px; font-weight: 700; background: rgba(255, 255, 255, 0.06); }
+.home-public li span { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.home-public li .flag { width: 18px; height: auto; border-radius: 2px; }
+.home-public li em { margin-left: auto; white-space: nowrap; font-style: normal; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.home-public li button { padding: 5px 12px; font: 800 12px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: #05070a; background: var(--accent); border: 0; cursor: pointer; }
+.home-public li.empty { font-weight: 600; color: var(--dim); background: none; padding: 4px 0; }
+/* Public room lobby: the start countdown. */
+.race-timer { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 8px 16px;
+  background: rgba(0, 194, 184, 0.12); border-left: 4px solid var(--accent); }
+.race-timer span { font-size: 14px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.race-timer b { font-size: 56px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.race-timer.soon b { color: #fff; }
+@media (max-width: 640px) { .home-mp-cards { flex: none; grid-template-columns: minmax(0, 1fr); } }
+@media (max-height: 600px) and (min-width: 641px) {
+  .home-mp-cards .home-card { gap: 10px; }
+  .home-mp-track { padding: 7px 12px; font-size: 13px; }
+  .home-mp-cards .home-cta { padding: 8px 18px; font-size: 15px; }
+  .home-join input { padding: 7px 12px; font-size: 17px; }
+}
+
+/* Multiplayer */
+.mp-tags { position: absolute; inset: 0; overflow: hidden; }
+.mp-tag { position: absolute; left: 0; top: 0; padding: 3px 9px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  color: #fff; background: rgba(10, 14, 20, 0.78); border: 0; border-left: 4px solid; will-change: transform; }
+.mp-tag.stale { color: var(--dim); }
+.minimap .mm-name { font: 700 9px var(--font); paint-order: stroke; stroke: #05070a; stroke-width: 2.5px; }
+
+/* Races: the room and results cards, in the home screen's look (square panels, uppercase, accent bars). */
+body.mp-mode .board:not(.race-board) { display: none !important; }
+.race-page { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 16px; background: rgba(3, 5, 8, 0.6);
+  pointer-events: auto; font-family: var(--font); }
+.race-card { width: min(480px, 100%); max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 22px 24px 24px;
+  background: rgba(10, 14, 20, 0.95); box-shadow: inset 0 3px 0 var(--accent); }
+.race-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.race-head .mode-title { font-size: 26px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text); }
+.race-code { font-weight: 700; font-size: 24px; letter-spacing: 0.25em; color: var(--accent); }
+.race-track { margin-top: -4px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.race-label { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); }
+.race-laps { display: flex; gap: 4px; }
+.race-laps button { flex: 1; padding: 10px 0; font: 700 18px var(--font); color: var(--text); background: rgba(255, 255, 255, 0.06);
+  border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+.race-laps button:hover { background: rgba(255, 255, 255, 0.12); }
+.race-laps button.on { border-bottom-color: var(--accent); background: rgba(0, 194, 184, 0.16); }
+.race-laps-fixed { font-size: 18px; font-weight: 700; text-transform: uppercase; }
+.race-drivers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.race-drivers li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; font-weight: 600; background: rgba(255, 255, 255, 0.06);
+  border-left: 4px solid transparent; }
+.race-drivers li.you { border-left-color: var(--car); background: color-mix(in srgb, var(--car) 14%, transparent); }
+.race-drivers i, .race-results i { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; background: var(--car); }
+.race-rename-btn { margin-left: 8px; padding: 3px 8px; border: 0; background: rgba(255, 255, 255, 0.1); color: var(--text);
+  font: 700 11px var(--font); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; vertical-align: 1px; }
+.race-rename-btn:hover { color: #05070a; background: var(--car); }
+.race-rename { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.race-rename .name-input { flex: 1; width: auto; min-width: 110px; padding: 5px 8px; font-size: 15px; }
+.race-rename .name-input:focus { border-left-color: var(--car); }
+.race-rename button { padding: 6px 12px; border: 0; font: 700 12px var(--font); letter-spacing: 0.12em; text-transform: uppercase;
+  cursor: pointer; color: #05070a; background: var(--car); }
+.race-rename button[type='button'] { color: var(--text); background: rgba(255, 255, 255, 0.1); }
+.race-rename button[disabled] { opacity: 0.5; cursor: wait; }
+.race-rename .name-error { flex-basis: 100%; min-height: 0; margin: 0 2px; }
+.race-drivers span { flex: 1; }
+.race-drivers em { font-style: normal; font-size: 10px; letter-spacing: 0.14em; color: var(--accent); margin-left: 6px; }
+.race-drivers b { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.race-drivers b.ok { color: var(--accent); }
+.race-actions { display: flex; gap: 6px; margin-top: 10px; }
+.race-actions .home-cta { flex: 1; }
+.race-actions .home-cta:not([disabled]):hover { filter: brightness(1.12); }
+.race-actions .home-cta[disabled] { opacity: 0.35; cursor: not-allowed; filter: none; box-shadow: none; }
+.race-hint { font-size: 13px; color: var(--dim); }
+.race-foot { display: flex; gap: 6px; margin-top: 4px; }
+.race-foot button { flex: 1; padding: 9px; font: 700 12px var(--font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text);
+  background: rgba(255, 255, 255, 0.06); border: 0; cursor: pointer; }
+.race-foot button:hover { background: rgba(255, 255, 255, 0.12); }
+.race-results { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.race-results th { text-align: left; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); font-weight: 700; padding: 4px 8px; }
+.race-results td { padding: 9px 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); font-weight: 600; }
+.race-results td:first-child { color: var(--accent); width: 40px; font-weight: 700; }
+.race-results i { margin-right: 8px; }
+.race-results tr.you td { background: color-mix(in srgb, var(--car) 14%, transparent); }
+/* Start lights near the top, under the wordmark, clear of the car. */
+.race-lights { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); display: flex; gap: 14px; padding: 12px 18px;
+  background: rgba(10, 14, 20, 0.88); }
+.race-lights i { width: 42px; height: 42px; border-radius: 50%; background: #2a0b0b; border: 2px solid #120404; }
+.race-lights i.on { background: radial-gradient(circle at 40% 35%, #ff8a8a, #ff1f1f 55%, #a30000); box-shadow: 0 0 22px #ff2a2a; }
+.race-lights.go i { background: #1b1f24; }
+.race-board .board-list li { align-items: center; }
+.race-board .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--car); }
+.race-board .board-list li.me { background: color-mix(in srgb, var(--car) 16%, transparent); box-shadow: inset 4px 0 0 var(--car); }
+.race-board .board-list li.me b { color: var(--car); }
+.race-board .board-list li.out { opacity: 0.45; }
+.race-limit { margin: 6px 14px 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #ffd23f; }
+/* Multiplayer: the room box sits above the race standings in the right-hand column (stacked under the Discord button). */
+.mp-col { position: absolute; right: 14px; top: 202px; z-index: 6; width: 250px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+body:not(.is-touch) .mp-col > .panel { position: relative; inset: auto; transform: none; }
+.mp-badge { width: 250px; padding: 10px 14px 12px; pointer-events: auto; }
+.mp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.mp-code { font-weight: 700; font-size: 16px; letter-spacing: 0.22em; }
+.mp-state { margin-top: 2px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-state.bad { color: var(--behind); }
+.mp-actions { display: flex; gap: 4px; margin-top: 8px; }
+.mp-actions .settings-btn { flex: 1; justify-content: center; margin: 0; padding: 7px 8px; }
+.mp-restart { width: 100%; justify-content: center; margin-top: 4px; }
+.mp-restart.on { color: #05070a; background: var(--accent); }
+/* Touch: the top row is the touch buttons, so the room box sits on the left under Feedback and Share (out of the way of the
+   standings, which open there), and the lights and grid wait drop into the free middle below the buttons. */
+body.is-touch .mp-col { display: contents; }
+body.is-touch .mp-badge { left: max(14px, env(safe-area-inset-left)); top: 104px; transform: scale(0.8); transform-origin: top left; }
+body.is-touch.board-open .mp-badge, body.is-touch #hud:has(.race-lights:not(.hidden)) .mp-badge { display: none; } /* small screens: lights win while up */
+body.is-touch .race-lights { top: 128px; transform: translateX(-50%) scale(0.7); transform-origin: top center; }
+body.is-touch .race-wait { top: 128px; transform: translateX(-50%) scale(0.85); transform-origin: top center; }
+/* Room page while the game loads behind it: above the loading screen, Ready shows the progress. */
+.race-page.over-loader { z-index: 60; background: rgba(3, 5, 8, 0.45); }
+.race-loading { position: relative; overflow: hidden; opacity: 1 !important; cursor: progress;
+  background: linear-gradient(90deg, rgba(0, 194, 184, 0.35) var(--load), rgba(255, 255, 255, 0.06) var(--load)) !important; color: var(--text) !important; }
+/* Home: the race room (after Create or Join), while the game loads behind: invite on the left, the race on the right. */
+.home-view[data-view='room'].on { display: flex; flex-direction: column; gap: 6px; }
+.home-room { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.home-room .home-mp-cards .home-cta { margin-top: 0; align-self: auto; }
+.home-room-code { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px 12px 12px; cursor: pointer;
+  font: 700 clamp(40px, 6vw, 64px) / 1 var(--font); letter-spacing: 0.22em; text-indent: 0.22em; color: var(--accent);
+  background: rgba(0, 194, 184, 0.08); border: 2px dashed rgba(0, 194, 184, 0.45); }
+.home-room-code small { font-size: 12px; letter-spacing: 0.14em; text-indent: 0; text-transform: uppercase; color: var(--dim); }
+.home:not(.kbd) .home-room-code:hover, .home-room-code:focus-visible { outline: none; background: rgba(0, 194, 184, 0.16); }
+.home-room-share { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-room-share .home-cta { flex: 1; }
+.home-room-race .race-actions { display: flex; gap: 6px; }
+.home-room-race .race-actions .home-cta { flex: 1; }
+.home-room-race .race-hint.bad { color: #ff6b6b; }
+/* Between Start and the lights: who the grid is still waiting for. */
+.race-wait { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); padding: 10px 16px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.race-drivers b.load { color: #ffd23f; }
+.race-drivers li.empty { justify-content: center; font-weight: 500; font-size: 13px; color: var(--dim); background: none; border: 1px dashed rgba(255, 255, 255, 0.18); }
+/* Estimated wait: a chip whose tip (hover, focus or tap) says how it is worked out. */
+.race-eta { position: relative; display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 2px 8px; font-style: normal; font-weight: 600;
+  white-space: nowrap; color: var(--accent); background: rgba(0, 194, 184, 0.12); cursor: help; }
+.race-eta b { color: var(--text); }
+.race-eta i { display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; font: 700 9px var(--font); font-style: normal; color: #05070a; background: var(--accent); }
+.race-eta::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5; width: max-content; max-width: 240px; padding: 8px 10px;
+  font-size: 12px; font-weight: 500; line-height: 1.4; white-space: normal; color: var(--text); background: rgba(10, 14, 20, 0.97); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.race-eta:hover::after, .race-eta:focus::after { opacity: 1; }
+.race-eta:not([data-tip]) { cursor: default; }
+.race-eta:not([data-tip])::after { display: none; }
+.race-eta:focus { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
+/* Race room before the server answers: laps and drivers shimmer instead of showing guesses. */
+@keyframes race-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.race-laps.skel span, .race-drivers li.skel span, .race-drivers li.skel i {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.05) 70%) 0 0 / 200% 100%;
+  animation: race-shimmer 1.2s linear infinite; }
+.race-laps.skel span { flex: 1; height: 42px; }
+.race-drivers li.skel span { flex: 0 0 45%; height: 16px; }
+.race-drivers li.skel i { width: 9px; height: 9px; border-radius: 50%; }
+@keyframes race-spin { to { transform: rotate(360deg); } }
+.race-spin { display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -1px; border-radius: 50%;
+  border: 2px solid rgba(0, 194, 184, 0.3); border-top-color: var(--accent); animation: race-spin 0.8s linear infinite; }
+
+/* Phones: sound is off until a finger lifts; this asks for that tap. */
+.sound-tap { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 10px 18px;
+  font: 800 14px var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: #05070a; background: var(--accent);
+  border: 0; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.sound-tap.hidden { display: none; }
+
+/* Watching a race joined late: who the camera follows, with arrows to switch. */
+.mp-watch { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px;
+  padding: 6px; pointer-events: auto; }
+.mp-watch { flex-direction: column; }
+.mp-watch-row { display: flex; align-items: center; gap: 10px; }
+.mp-watch-acts { display: flex; gap: 4px; width: 100%; }
+.mp-watch-acts .settings-btn { flex: 1; justify-content: center; margin-top: 0; white-space: nowrap; }
+.mp-watch-acts .settings-btn.on { color: #05070a; background: var(--accent); }
+/* Just finished: the result, then a countdown into watching the others. */
+.mp-finish { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; min-width: 300px; padding: 18px 28px 16px; text-align: center; pointer-events: none;
+  border-top: 3px solid var(--accent); }
+.mp-finish.hidden { display: none; }
+.mp-finish small { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+.mp-finish-pos { display: block; margin: 4px 0 8px; font-size: 56px; line-height: 1; font-weight: 800; }
+.mp-finish-pos em { font-size: 18px; font-style: normal; font-weight: 700; color: var(--dim); }
+.mp-finish-times { display: flex; justify-content: center; gap: 18px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.mp-finish-times b { margin-left: 4px; font-size: 17px; letter-spacing: 0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.mp-finish-pen { margin-top: 4px; font-size: 12px; color: #ffd23f; }
+.mp-finish-next { margin-top: 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.mp-finish-next b { display: inline-block; min-width: 1ch; margin-left: 4px; font-size: 16px; color: var(--accent); }
+body.mp-finished .intro { display: none !important; }
+body.is-touch .mp-finish { top: 64px; transform: translateX(-50%) scale(0.8); transform-origin: top center; }
+.mp-watch-row > div { display: flex; flex-direction: column; align-items: center; min-width: 150px; padding: 0 6px; }
+.mp-watch-row small { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.mp-watch-row b { font-size: 18px; letter-spacing: 0.04em; }
+.mp-watch-row > button { width: 40px; height: 40px; font: 800 26px/1 var(--font); color: #05070a; background: var(--accent); border: 0; cursor: pointer; }
+body.is-touch .mp-watch { top: 58px; transform: translateX(-50%) scale(0.85); transform-origin: top center; }
+.board-list li.wait { opacity: 0.6; }
+/* Public room lobby: track and lap votes. Ours is tinted; the one winning now is outlined; votes are a blue pill. */
+.race-vote { display: flex; flex-wrap: wrap; gap: 4px; }
+.race-vote button { display: flex; align-items: center; gap: 6px; padding: 7px 10px; font: 700 13px var(--font); letter-spacing: 0.04em; color: var(--text);
+  background: rgba(255, 255, 255, 0.08); border: 2px solid transparent; cursor: pointer; }
+.race-vote button .flag { width: 16px; height: auto; border-radius: 2px; }
+.race-vote button.on { background: rgba(0, 194, 184, 0.2); }
+.race-vote button.win { border-color: var(--accent); }
+.race-vote button em { min-width: 20px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 800; text-align: center;
+  color: #05070a; background: var(--accent); }
+/* Public room: votes on the left with a compact invite under them, so drivers and Ready fit on the right. */
+.home-invite-public { gap: 10px; }
+.home-invite-public .home-room-code { flex-direction: row; justify-content: space-between; padding: 10px 14px; font-size: 26px; letter-spacing: 0.3em; }
+.home-invite-public .home-room-share .home-cta { padding: 10px; font-size: 14px; }
+/* Race card: only the drivers list scrolls; the timer, Ready and the hint always show. */
+.home-room .home-room-race { overflow: hidden; }
+.home-room-race > * { flex: none; }
+.home-room-race .race-drivers { flex: 0 1 auto; min-height: 44px; overflow-y: auto; scrollbar-width: thin; }
+/* Watching: no driving controls over the race. */
+body.mp-watching .intro, body.mp-watching .cluster, body.mp-watching .hud-dial, body.mp-watching .t-steer, body.mp-watching .t-pedals, body.mp-watching .t-boost-tab, body.mp-watching .t-swipe { display: none !important; }
+/* Votes counted: the result stays outlined, the rest fade; loading the voted track shows who is in. */
+.race-vote.locked button { cursor: default; }
+.race-vote.locked button:not(.win) { opacity: 0.35; }
+.race-timer.loading b { font-size: 40px; }
+/* Menu opened straight at a room (invite, or a reload onto a voted track): no entry animations. */
+.home.still, .home.still .home-view.on { animation: none !important; }
+.race-tie { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
+
+/* In-game banners: one stack at the top, informational (fade on their own) or actionable (a button, with its key). */
+.banners { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; width: max-content; max-width: max(260px, calc(100vw - 700px)); pointer-events: none; font-family: var(--font); } /* fits between the side panels (about 340px each) */
+/* Same look as the side panels: dark glass, a thin tone line on the left, compact text. */
+.banner { --tone: var(--accent); display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 6px 6px 12px; color: var(--text);
+  background: rgba(10, 14, 20, 0.82); box-shadow: inset 2px 0 0 var(--tone); pointer-events: auto;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: banner-in 0.25s ease-out; transition: opacity 0.3s, transform 0.3s; }
+.banner[hidden] { display: none; }
+.banner.out { opacity: 0; transform: translateY(-6px); pointer-events: none; }
+.banner.tone-warn { --tone: #ffb020; }
+.banner.tone-bad { --tone: #ff4d5e; }
+.banner.tone-good { --tone: #2ee86b; }
+.banner-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 2px; }
+.banner-text b { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.banner-text span { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--dim); }
+.banner-more { padding: 1px 7px; border-radius: 999px; font: 800 11px var(--font); font-style: normal; letter-spacing: 0.04em; color: #05070a; background: var(--accent); }
+.banner-text i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone); animation: home-ping 2s ease-out infinite; }
+.banner-acts { display: flex; align-items: center; gap: 4px; }
+.banner button { font-family: var(--font); border: 0; cursor: pointer; white-space: nowrap; }
+.banner-act { display: flex; align-items: center; gap: 8px; padding: 6px 11px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
+.banner-act:hover, .banner-act:focus-visible { outline: none; color: #05070a; background: var(--tone); }
+.banner-act kbd { padding: 1px 7px; font: 800 12px var(--font); color: #fff; background: rgba(5, 7, 10, 0.85); }
+.banner-link { padding: 6px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.6);
+  background: none; text-decoration: underline; }
+.banner-link:hover { color: #fff; }
+.banner-x { padding: 2px 6px; font-size: 18px; line-height: 1; color: var(--dim); background: none; }
+.banner-x:hover { color: var(--text); }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-8px); } }
+/* Phones: compact, on the left under Feedback and Share; the button is the way (no keys). */
+body.is-touch .banners { left: max(14px, env(safe-area-inset-left)); top: 104px; transform: none; align-items: flex-start; gap: 6px; max-width: calc(100vw - 28px); }
+body.is-touch .banner { gap: 8px; min-height: 0; padding: 4px 4px 4px 10px; border-radius: 0 10px 10px 0; }
+body.is-touch .banner-text b { font-size: 12px; gap: 6px; }
+body.is-touch .banner-text span { font-size: 10px; }
+body.is-touch .banner-act { padding: 6px 10px; font-size: 11px; border-radius: 7px; }
+body.is-touch .banner-link { padding: 4px 6px; font-size: 10px; }
+body.is-touch .banner-x { padding: 2px 6px; font-size: 16px; }
+body.is-touch .banner kbd { display: none; }
+body.is-touch.board-open .banners { display: none; }
+/* Track-limits time penalty in the standings and results. */
+.race-pen { margin-left: 4px; padding: 0 5px; font-style: normal; font-size: 0.85em; font-weight: 800; color: #05070a; background: #ff4d5e; }
+/* Wheel setup: the steps, what to do now, a live check once learned, and every raw axis and button. */
+.help .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wheel-setup .modal { width: min(560px, calc(100vw - 32px)); }
+.ws-name { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.ws-steps { margin: 12px 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; color: var(--dim); }
+.ws-steps li.done { color: var(--accent); }
+.ws-steps li.now { color: var(--text); font-weight: 700; }
+.ws-now { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ws-live { min-height: 18px; margin: 6px 0 10px; font-size: 14px; font-weight: 700; color: var(--accent); }
+.ws-rot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+.ws-rot select { font: 700 13px var(--font); color: var(--text); background: rgba(255, 255, 255, 0.08); border: 0; padding: 6px 8px; }
+.ws-raw { display: grid; gap: 4px; font-size: 11px; color: var(--dim); }
+.ws-axis { display: grid; grid-template-columns: 48px 1fr 40px; align-items: center; gap: 8px; }
+.ws-axis i { position: relative; height: 8px; background: rgba(255, 255, 255, 0.08); }
+.ws-axis i::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(255, 255, 255, 0.3); }
+.ws-axis b { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+.ws-axis em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.ws-btns { margin-top: 4px; }
+.ws-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.ws-foot [hidden] { display: none; }
+.ws-save[disabled] { opacity: 0.4; cursor: default; }
+.banner-text[data-banner="open"] { cursor: pointer; }
+.banner:has(.banner-text[data-banner="open"]) { transition: background 0.15s; }
+.banner:has(.banner-text[data-banner="open"]):hover { background: rgba(26, 32, 42, 0.92); }
+/* Announcement details: optional picture, text, and a button to whatever it's about. */
+.modal.announce { width: min(520px, 92vw); }
+.announce-body { padding: 14px 18px 16px; font-size: 14px; line-height: 1.5; color: var(--text); }
+.announce-body p { margin: 0 0 10px; }
+.announce-sum { font-weight: 700; color: var(--accent); }
+.announce-img { display: block; width: 100%; max-height: 260px; object-fit: cover; margin: 0 0 12px; }
+.announce-acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.announce-cta { color: #05070a; background: var(--accent); }
+/* Short screens (phones held sideways): the picture beside the text, so the text shows without scrolling. */
+@media (max-height: 500px) {
+  .modal.announce { width: min(680px, 94vw); }
+  .modal.announce .modal-head { padding: 10px 14px 8px; }
+  .announce-body { display: flex; gap: 14px; align-items: flex-start; padding: 10px 14px 12px; font-size: 13px; }
+  .announce-img { width: 42%; flex: none; max-height: 62vh; margin: 0; }
+  .announce-text { flex: 1; min-width: 0; }
+}
+/* Above the race room and results (an announcement opens from there too). */
+.announce-modal { z-index: 80; }
+/* Announcement strip at the top of the race room and results, which cover the in-game banners. */
+.race-notice { display: flex; align-items: stretch; border-left: 4px solid var(--accent); background: rgba(10, 14, 20, 0.86); }
+.race-notice-open { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 12px; text-align: left; color: var(--text); background: none; border: 0; cursor: pointer; font: inherit; }
+.race-notice-open b { font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.race-notice-open span { opacity: 0.75; font-size: 13px; }
+.race-notice-open em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.race-notice-open em.banner-more { margin-left: 0; font: 800 11px var(--font); letter-spacing: 0.04em; color: #05070a; } /* the +N pill, not the More label */
+.race-notice { transition: background 0.15s; }
+.race-notice:hover { background: rgba(26, 32, 42, 0.92); }
+.race-notice-x { padding: 0 12px; font-size: 18px; color: var(--text); background: none; border: 0; cursor: pointer; opacity: 0.6; }
+.race-notice-x:hover { opacity: 1; }
+.race-notice-open { align-items: center; }
+.race-notice-icon { display: flex; flex: none; width: 20px; height: 20px; color: var(--accent); }
+.race-notice-icon svg, .banner-icon svg { width: 100%; height: 100%; }
+.banner-text b .banner-icon { display: flex; flex: none; width: 20px; height: 20px; color: var(--tone); }
+
+/* Mouse steering (first in the cluster's column): a bar above the dials shows the steering position; before capture, a click prompt. */
+.msteer { display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; }
+.msteer-bar { position: relative; width: 320px; height: 8px; background: rgba(10, 14, 20, 0.75); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.msteer-mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.6); }
+.msteer-pos { position: absolute; top: -6px; bottom: -6px; width: 6px; margin-left: -3px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.msteer-hint { padding: 6px 12px; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; background: var(--panel); }
+.msteer.is-bar .msteer-hint, .msteer.is-hint .msteer-bar { display: none; }
+.help-mouse.on { box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* Driver rating: chips beside names, the change on results, and the guest sign-in prompt. */
+.rt { display: inline-block; margin-left: 8px; padding: 0 6px; font: 700 11px/18px var(--font); font-style: normal; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums; vertical-align: 1px; color: #05070a; background: #ffd23f; }
+.rt.guest { color: var(--text); background: rgba(255, 255, 255, 0.14); }
+.rt.place { color: var(--dim); background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.board-list li .nm .rt { line-height: 16px; font-size: 10px; }
+.rt-d { font-weight: 700; color: var(--dim); }
+.rt-d.up { color: var(--sb); }
+.rt-d.down { color: var(--behind); }
+.rate-cta { display: flex; align-items: center; gap: 12px; padding: 10px 12px; font-size: 13px; color: var(--text);
+  background: rgba(255, 210, 63, 0.1); box-shadow: inset 3px 0 0 #ffd23f; }
+.rate-cta b { color: #ffd23f; }
+.rate-cta span { flex: 1; min-width: 0; }
+.rate-cta .home-cta, .home-mp-cards .rate-cta .home-cta { flex: none; margin: 0; padding: 8px 14px; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.race-card .rate-cta { margin: 12px 0 0; }
+@media (max-width: 640px) { .rate-cta { flex-direction: column; align-items: stretch; } }
+/* Home: driver rating banner (Multiplayer), the prompt under the leaderboard, and the Profile tab. */
+.home-rate, .home-board-cta { flex: none; display: flex; align-items: center; gap: 16px; padding: 12px 18px;
+  background: linear-gradient(90deg, rgba(255, 210, 63, 0.16), rgba(10, 14, 20, 0.86) 70%); box-shadow: inset 4px 0 0 #ffd23f; }
+.home-rate[hidden], .home-board-cta[hidden] { display: none; }
+.home-rate > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-rate b { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; color: #ffd23f; }
+.home-rate span, .home-board-cta span { font-size: 14px; color: var(--dim); }
+.home-rate.in b { color: var(--text); }
+.home-rate.in span { color: #ffd23f; font-weight: 700; font-size: 16px; }
+.home-board-cta b { color: var(--text); }
+.home-board-cta span { flex: 1; }
+.home-google { display: inline-flex; align-items: center; gap: 10px; flex: none; padding: 9px 18px; font-size: 15px;
+  color: var(--text); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.home-google:hover, .home-google:focus-visible, .home:not(.kbd) .home-google:hover { outline: none; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+.home-google svg { width: 17px; height: 17px; }
+.home-rate .home-cta, .home-board-cta .home-cta { margin: 0; }
+.home-pill-rank:not(.on) { color: #ffd23f; }
+.home-view.home-profile.on { display: flex; }
+.home-profile-body { flex: 1; min-height: 0; display: flex; }
+.home-prof-card { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.home-prof-card h3 { font-size: clamp(28px, 3vw, 40px); }
+.home-prof-card p { margin: 0; max-width: 60ch; }
+.home-prof-card small { font-size: 13px; color: var(--dim); }
+.home-prof-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.home-prof-stats div { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; background: rgba(255, 255, 255, 0.05); }
+.home-prof-stats span { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.home-prof-stats b { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.home-prof-stats div:first-child b { color: #ffd23f; }
+.home-prof-stats em { font-style: normal; font-size: 12px; color: var(--dim); }
+.home-prof-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.home-prof-guest .home-prof-actions { margin-top: 4px; }
+.home-prof-patch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.home-prof-patch svg { flex: none; width: 21px; height: 21px; }
+.home-prof-patch[hidden] { display: none; }
+.home-markets { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.home-markets-btn { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; font: 600 13px var(--font); color: var(--dim); cursor: pointer; }
+.home-markets-btn::after { content: ''; width: 5px; height: 5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.home-markets-btn[aria-expanded='true']::after { transform: translateY(1px) rotate(225deg); }
+.home:not(.kbd) .home-markets-btn:hover, .home-markets-btn:focus-visible { outline: none; color: var(--text); }
+.home-patch-on { display: inline-flex; align-items: center; gap: 10px; }
+.rate-how-body > p { margin: 0; }
+.rate-how-body > p i { font-style: normal; color: var(--dim); }
+@media (max-width: 640px) {
+  .home-rate, .home-board-cta { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
+  .home-rate b { font-size: 17px; }
+  .home-google { justify-content: center; }
+  .home-prof-stats b { font-size: 26px; }
+}
+.home-filter-row[hidden] { display: none; }
+/* The rating banner sits on top of the Multiplayer cards: compact, and the page grows by its height. */
+.home-rate { padding: 8px 8px 8px 18px; }
+.home-rate b { font-size: 17px; }
+.home-rate span { font-size: 13px; }
+.home-rate .home-google, .home-rate .home-cta { padding: 8px 16px; font-size: 14px; }
+/* Rating clarity: rated/unrated tags, the results headline, steps and rules. */
+.rate-tag { display: inline-block; margin-left: 6px; padding: 0 7px; font: 700 11px/18px var(--font); letter-spacing: 0.12em; text-transform: uppercase;
+  vertical-align: 1px; color: var(--dim); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.rate-tag.on { color: #05070a; background: #ffd23f; box-shadow: none; }
+.home-rated { display: inline-block; vertical-align: middle; margin: -0.2em 0 0 12px; padding: 0 8px; font: 700 12px/22px var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: #fff; background: #ff3b3b; }
+.rate-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 10px 0 12px; padding: 12px 14px;
+  background: rgba(255, 210, 63, 0.1); box-shadow: inset 4px 0 0 #ffd23f; }
+.rate-head b { font-size: 22px; letter-spacing: 0.02em; }
+.rate-head em { font-style: normal; font-weight: 700; font-size: 22px; color: var(--dim); }
+.rate-head em.up { color: var(--sb); }
+.rate-head em.down { color: var(--behind); }
+.rate-head span { font-size: 14px; color: var(--dim); }
+.rate-head.muted { padding: 8px 12px; font-size: 13px; color: var(--dim); background: rgba(255, 255, 255, 0.05); box-shadow: none; }
+.home-rate b em { font-style: normal; color: #ffd23f; }
+.home-rate.in b em { color: #ffd23f; }
+.home-rate-how { flex: none; padding: 8px 14px; border: 0; background: rgba(255, 255, 255, 0.05); font: 700 13px var(--font); letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--dim); cursor: pointer; }
+.home-rate-how:hover, .home-rate-how:focus-visible { outline: none; color: var(--text); background: rgba(255, 255, 255, 0.12); }
+.rate-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rate-steps li { display: grid; grid-template-columns: 32px 1fr; grid-template-rows: auto 1fr; gap: 2px 12px; align-items: start; padding: 14px 16px; background: rgba(255, 255, 255, 0.05); }
+.rate-steps i { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; font: 700 14px var(--font); font-style: normal;
+  color: var(--text); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); }
+.rate-steps b { font-size: 16px; line-height: 1.2; padding-top: 1px; }
+.rate-steps span { line-height: 1.35; }
+.rate-steps span { font-size: 12px; color: var(--dim); }
+.rate-steps li.ok i { color: #05070a; background: var(--sb); box-shadow: none; }
+.rate-steps li.ok b { color: var(--dim); }
+.home-prof-card { display: flex; overflow-y: auto; }
+.home-prof-main { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Name on the left, how ratings work (a modal) on the right. */
+.home-prof-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.home-prof-head p { margin-top: 4px; color: var(--dim); }
+.home-prof-how-btn { flex: none; padding: 8px 14px; font: 700 12px var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: #ffd23f;
+  background: rgba(255, 210, 63, 0.08); border: 1px solid rgba(255, 210, 63, 0.35); cursor: pointer; }
+.home-prof-how-btn:hover, .home-prof-how-btn:focus-visible { outline: none; background: rgba(255, 210, 63, 0.18); }
+/* Every stat row is four across, so the profile fits one screen. */
+.home-prof-card .home-prof-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home-prof-card .home-prof-stats b { font-size: 30px; }
+.home-prof-card .daily-pods-title { margin: 4px 0 0; }
+.rate-rules { margin: 0; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--dim); }
+.rate-rules b { color: var(--text); }
+@media (max-width: 700px) { .home-prof-card .home-prof-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .home-prof-head { flex-direction: column; } }
+@media (max-width: 640px) { .rate-steps { grid-template-columns: minmax(0, 1fr); } .rate-head b, .rate-head em { font-size: 18px; } }
+
+/* "How it works" dialog on the home screen. */
+.rate-how-modal { z-index: 70; }
+.rate-how-modal .modal { width: min(720px, 94vw); }
+.rate-how-body { display: flex; flex-direction: column; gap: 16px; padding: 16px 18px 18px; overflow: auto; }
+.rate-how-body .rate-rules { font-size: 14px; }
+.rate-how-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.rate-nudge .rate-how-acts { justify-content: flex-start; }
+.rate-gate { margin: 0; font-size: 16px; line-height: 1.5; color: var(--text); }
+.rate-gate b { color: #ffd23f; }
+/* Sign-in dialog: over every other dialog. */
+.signin-modal { z-index: 85; }
+/* Approving a creator kit (connect.ts): over the loader's backdrop. */
+.connect-modal { z-index: 60; }
+.connect-modal .modal { width: min(440px, 94vw); }
+.connect-modal .modal-head { padding: 20px 26px 14px; }
+.connect-code { padding: 14px; background: rgba(255, 255, 255, 0.06); text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; }
+.signin-modal .modal { width: min(440px, 94vw); }
+.signin-modal .modal-head { padding: 20px 26px 14px; }
+.signin-body { display: flex; flex-direction: column; gap: 18px; padding: 22px 26px 28px; overflow: auto; }
+/* Chinese: lead, email (or code) and its message, then "or", then Google and Discord. */
+.signin-body.email-first .signin-lead { order: -3; }
+.signin-body.email-first .signin-form, .signin-body.email-first .signin-err { order: -2; }
+.signin-body.email-first .signin-or { order: -1; }
+.signin-lead { margin: 0; font-size: 15px; line-height: 1.45; color: var(--dim); }
+.signin-oauth { display: flex; flex-direction: column; gap: 10px; }
+.signin-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; border: 0; cursor: pointer;
+  font: 700 15px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22); }
+.signin-btn svg { width: 18px; height: 18px; flex: none; }
+.signin-btn:hover, .signin-btn:focus-visible { outline: none; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+.signin-btn[data-provider=discord] { background: #5865f2; box-shadow: none; color: #fff; }
+.signin-btn[data-provider=discord]:hover, .signin-btn[data-provider=discord]:focus-visible { filter: brightness(1.12); box-shadow: 0 0 0 3px rgba(88, 101, 242, 0.4); }
+.signin-or { display: flex; align-items: center; gap: 10px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.signin-or::before, .signin-or::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.12); }
+.signin-form { display: flex; flex-direction: column; gap: 6px; }
+.signin-form[hidden] { display: none; }
+.signin-form label { font-size: 13px; color: var(--dim); }
+.signin-form label bdi { color: var(--text); }
+.signin-form small { font-size: 13px; line-height: 1.5; color: var(--dim); }
+.signin-row { display: flex; gap: 8px; }
+.signin-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 0; font: 600 16px var(--font); color: var(--text);
+  background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18); }
+.signin-row input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.signin-code input { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+.signin-row .home-cta { flex: none; padding: 10px 16px; font-size: 15px; }
+.signin-err { margin: 0; min-height: 1.2em; font-size: 14px; color: #ff8a7a; }
+.signin-err:empty { display: none; }
+.signin-modal.busy .signin-body { opacity: 0.6; pointer-events: none; }
+.rate-gate.dim { font-size: 14px; color: var(--dim); }
+
+/* Leaderboard: an empty board says so in the middle, with an icon. */
+.home-board-scroll:has(.home-board-empty) { display: flex; flex-direction: column; }
+.home-board-status:has(.home-board-empty) { flex: 1; display: grid; place-items: center; padding: 24px 0; text-transform: none; letter-spacing: 0; }
+.home-board-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 420px; text-align: center; }
+.home-board-empty svg { color: var(--accent); margin-bottom: 6px; }
+.home-board-empty b { font-size: 22px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
+.home-board-empty span { font-size: 15px; color: var(--dim); }
+
+/* Dropdown (dropdown.ts): a pill in the board-filter style that opens a list. */
+.home-drop-row { position: relative; z-index: 5; display: flex; gap: 4px; margin-left: auto; }
+.dd { position: relative; }
+.dd-btn, .dd-opt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; font: 700 12px var(--font); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text); background: rgba(10, 14, 20, 0.8); border: 0; cursor: pointer; white-space: nowrap; text-align: left; }
+.dd-btn { min-width: 150px; }
+.dd-btn > span, .dd-opt > span { flex: 1; }
+.dd .flag { width: 16px; height: auto; border-radius: 2px; }
+.dd svg { width: 14px; height: 14px; flex: none; }
+.dd-lead { display: flex; }
+.dd-caret { width: 0; height: 0; border: 5px solid transparent; border-top-color: currentColor; border-bottom: 0; transition: transform 0.15s; }
+.dd.open .dd-caret { transform: rotate(180deg); }
+.dd-btn:hover, .dd-btn:focus-visible, .dd.open .dd-btn { outline: none; background: rgba(30, 38, 48, 0.95); }
+.dd.open .dd-btn { box-shadow: inset 0 -2px 0 var(--accent); }
+.dd-menu { display: none; position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; min-width: 100%; flex-direction: column; gap: 2px; padding: 4px;
+  background: rgba(10, 14, 20, 0.97); box-shadow: inset 0 3px 0 var(--accent), 0 12px 32px rgba(0, 0, 0, 0.5); }
+.dd.open .dd-menu { display: flex; }
+.dd-opt { background: none; }
+.dd-opt:hover, .dd-opt:focus-visible { outline: none; background: rgba(255, 255, 255, 0.08); }
+.dd-opt.on { color: #05070a; background: var(--accent); }
+@media (max-width: 640px) { .home-drop-row { margin-left: 0; width: 100%; } .home-drop-row .dd { flex: 1; } .dd-btn { min-width: 0; } }
+.rate-how-modal .modal-close:focus-visible { outline: none; color: #05070a; background: var(--accent); }
+/* The rating banner, compact, just above the Quick play button: one button that opens how it works. */
+.home-online .home-rate { width: 100%; margin-top: auto; gap: 12px; padding: 10px 14px 10px 16px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.home-online .home-rate + .home-cta { margin-top: 0; }
+.home-rate-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-online .home-rate b { font-size: 15px; }
+.home-online .home-rate span span { font-size: 13px; }
+.home-rate-go { flex: none; width: 9px; height: 9px; border: solid var(--dim); border-width: 2px 2px 0 0; transform: rotate(45deg); margin-right: 4px; transition: transform 0.15s, border-color 0.15s; }
+.home:not(.kbd) .home-online .home-rate:hover, .home-online .home-rate:focus-visible { outline: none; filter: brightness(1.15); }
+.home:not(.kbd) .home-online .home-rate:hover .home-rate-go, .home-online .home-rate:focus-visible .home-rate-go { border-color: var(--text); transform: translateX(3px) rotate(45deg); }
+@media (max-width: 640px) { .home-online .home-rate { flex-direction: row; align-items: center; } }
+/* Open races: the status text gives way so Join always fits. */
+.home-public li em { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.home-public li button { flex: none; }
+.home-new.home-ranked { color: #fff; background: #ff3b3b; }
+.home-flash { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 80; padding: 10px 16px; font: 700 14px var(--font);
+  color: var(--text); background: rgba(10, 14, 20, 0.95); box-shadow: inset 3px 0 0 #ff5a4f, 0 8px 24px rgba(0, 0, 0, 0.4); }
+.home-flash[hidden] { display: none; }
+.notice { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 1000; display: grid; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 16px;
+  font: 700 14px var(--font); color: var(--text); background: rgba(10, 14, 20, 0.95); box-shadow: inset 3px 0 0 #ff5a4f, 0 8px 24px rgba(0, 0, 0, 0.4); }
+.notice[hidden] { display: none; }
+.notice .copy-fallback { width: min(420px, 100%); }
+/* Ranked pill: the title's box is trimmed to its capital letters, so top-aligning the pill lines it up with them. */
+.home-online h3 { display: flex; align-items: flex-start; gap: 14px; margin-top: 10px; line-height: 1; }
+.home-title-text { display: block; text-box: trim-both cap alphabetic; }
+.home-online h3 .home-rated { margin: 0; }
+/* Header sign-in, beside the counts. */
+.home-signin, .home-me { display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; font: 700 13px var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+  white-space: nowrap; color: var(--text); background: rgba(10, 14, 20, 0.82); cursor: pointer; }
+.home-signin svg, .home-me svg { width: 15px; height: 15px; }
+.home-me { max-width: 200px; text-transform: none; letter-spacing: 0.02em; font-size: 14px; }
+.home-me svg { flex: none; }
+.home-me bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-me[hidden] { display: none; }
+.home .home-me.on { color: #05070a; background: var(--accent); cursor: default; }
+.home-me.on:focus-visible { outline: none; box-shadow: inset 0 -3px 0 #05070a; }
+.home-me .home-ph { width: 6em; } /* the name while the profile loads */
+/* Narrow desktop windows (set by fitTop in home.ts): the counts go first, then the name shortens. */
+.home-top.no-live .home-live, .home-top.no-drivers .home-drivers { display: none; }
+.home-top.squeeze .home-acct { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+.home-top.squeeze .home-me { min-width: 0; }
+.home-top.tight .home-tab { padding-left: 12px; padding-right: 12px; }
+.home-top.min-acct :is(.home-github, .home-langdd, .home-me bdi) { display: none; }
+.home-top.tabs-fit .home-tabs { flex: 1; min-width: 0; }
+.home-top.tabs-fit .home-tab { flex: 1; min-width: 0; padding: 9px 6px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.home:not(.kbd) .home-signin:hover, .home-signin:focus-visible, .home:not(.kbd) .home-me:not(.on):hover, .home-me:not(.on):focus-visible { outline: none; background: rgba(30, 38, 48, 0.95); }
+.home-signin[hidden] { display: none; }
+.home-github { display: flex; align-items: center; gap: 8px; padding: 0 14px; font: 700 13px var(--font); letter-spacing: 0.04em; color: var(--text); text-decoration: none; background: rgba(10, 14, 20, 0.82); }
+.home-github svg { flex: none; width: 17px; height: 17px; }
+.home:not(.kbd) .home-github:hover, .home-github:focus-visible { outline: none; background: rgba(30, 38, 48, 0.95); }
+.home-foot-github { display: none; }
+@media (max-width: 1180px) { .home-github span { display: none; } }
+@media (max-width: 760px), (max-height: 600px) { .home-github { display: none; } .home-foot-github { display: inline; } } /* no room up there on phones */
+/* Sign-in and the language menu, at the right end of the header. */
+.home-acct { display: flex; gap: 4px; }
+.home-langdd { display: flex; }
+.home-langdd .dd { display: flex; }
+.home-langdd .dd-btn { min-width: 0; height: 100%; padding: 0 14px; font-size: 13px; letter-spacing: 0.04em; background: rgba(10, 14, 20, 0.82); }
+.home-langdd .dd-menu { min-width: 140px; z-index: 30; }
+/* Phones: sign-in and language sit beside the brand, the counts get their own line under it. */
+@media (max-width: 640px) {
+  .home-acct { margin-left: auto; }
+  .home-stats { order: 1; }
+  .home-tabs { order: 2; }
+  .home-signin, .home-me, .home-langdd .dd-btn { padding: 6px 10px; font-size: 12px; }
+  .home-acct { flex: 1 1 0; min-width: 0; justify-content: flex-end; } /* the name shrinks (with …) before anything wraps */
+  .home-me { min-width: 0; max-width: none; }
+  .home-langdd { flex: none; }
+}
+/* Header counts while they load: a soft bar where the number goes. */
+.home-ph { display: inline-block; width: 3.2em; height: 0.8em; vertical-align: -0.05em; border-radius: 2px; background: rgba(255, 255, 255, 0.22); animation: home-ph 1.2s ease-in-out infinite; }
+@keyframes home-ph { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .home-ph { animation: none; } }
+
+/* Daily challenge: the lobby (the challenge left, today's board right), its board rows and podiums. */
+.home-view[data-view='daily'].on { display: flex; flex-direction: column; gap: 6px; }
+.home-daily .home-chip i { font-style: normal; }
+.home-daily-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px; }
+.home-daily-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.home-daily-card::before { content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(5, 7, 10, 0.55) 0%, rgba(5, 7, 10, 0.78) 45%, rgba(5, 7, 10, 0.94) 100%); }
+.home-daily-card h3 { display: flex; align-items: center; gap: 12px; font-size: clamp(30px, 3.2vw, 44px); line-height: 1; }
+.home-daily-card h3 .flag { width: 30px; height: auto; border-radius: 2px; }
+.home-daily-card p { margin: 0; }
+.home-daily-day { align-self: flex-start; padding: 3px 9px; font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #06121a; background: var(--tile); }
+.home-daily-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.home-daily-facts div { padding: 10px 12px; background: rgba(255, 255, 255, 0.06); }
+.home-daily-facts dt { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.home-daily-facts dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home-daily-go { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.home-daily-go .home-cta { align-self: stretch; padding: 16px; font-size: 20px; text-align: center; }
+.home-daily-go small { font-size: 12px; color: var(--dim); }
+.home-daily-go .home-google { font-size: 16px; letter-spacing: 0.1em; }
+.home-daily-board .home-board-status { padding-top: 10px; }
+.home-daily-board .home-board-status:empty { display: none; }
+.home-daily-head { display: flex; align-items: center; gap: 12px; padding: 14px 22px 4px; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.home-board-list li.rk.dl { grid-template-columns: 36px 1fr auto; }
+.home-board-list li.rk.dl b { display: flex; align-items: center; }
+.home-day-row { padding-top: 0; }
+.home-day-row .home-drop-row { margin-left: 0; } /* the day picker sits on the left */
+.home-day-what { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.home-day-what .flag { width: 18px; height: auto; border-radius: 2px; }
+.daily-pods-title { margin: 14px 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.driver-card .daily-pods-title { margin-top: 0; }
+.daily-pods span { display: flex; align-items: center; gap: 6px; }
+.daily-pods .podium { margin: 0; }
+.home-prof-stats.daily-pods div:first-child b { color: #f5c542; }
+.daily-recent { display: flex; flex-direction: column; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; }
+.daily-recent li { display: grid; grid-template-columns: 22px 92px 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; font-size: 14px; background: rgba(255, 255, 255, 0.04); }
+.daily-recent li .podium { margin: 0; }
+.daily-recent li span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.daily-recent li span .flag { width: 18px; height: auto; border-radius: 2px; }
+.daily-recent li em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daily-win { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: min(380px, 80vw); text-align: center; }
+.daily-win b { font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
+.daily-win span { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.daily-win span .flag { width: 20px; height: auto; border-radius: 2px; }
+.daily-win p { margin: 0; color: var(--dim); }
+/* In the game: what today's challenge is, under the board's title. */
+.board-daily { padding: 4px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ffc53d; }
+@media (max-width: 640px) {
+  .home-daily-cards { flex: none; grid-template-columns: minmax(0, 1fr); }
+  .home-daily-board { min-height: 320px; }
+  .home-daily-facts dd { font-size: 16px; }
+}
+.home-lang { display: flex; gap: 6px; }
+.home-lang .home-pill.on { color: #05070a; background: var(--accent); }
+
+/* The patch.gg build: no pop-ups, motion sensors or phone pages inside its frame. */
+.on-patch .share-menu a, .on-patch .steer-switch, .on-patch .home-steer, .on-patch .home-note-pad, .on-patch .pl-pad { display: none; }

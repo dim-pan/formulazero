@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "Glacier Pass",
+  "description": "Climbs through quick bends, then drops back down a set of hairpins.",
+  "theme": "alpine",
+  "width": 12,
+  "segments": [
+    { "straight": 445, "climb": 4 },
+    { "left": 40, "radius": 130, "climb": 4 },
+    { "straight": 198, "climb": 8 },
+    { "right": 70, "radius": 95, "climb": 6 },
+    { "straight": 203, "climb": 14 },
+    { "right": 60, "radius": 150, "climb": 5, "bank": 4 },
+    { "straight": 208, "climb": 10 },
+    { "right": 100, "radius": 38, "runoff": "gravel" },
+    { "straight": 343, "climb": -14 },
+    { "right": 150, "radius": 26, "climb": -3 },
+    { "straight": 238, "climb": -10 },
+    { "left": 160, "radius": 28, "climb": -3 },
+    { "straight": 420, "climb": -14 },
+    { "left": 50, "radius": 85 },
+    { "straight": 141, "climb": -4 },
+    { "right": 60, "radius": 70 },
+    { "straight": 243, "climb": -3 },
+    { "right": 170, "radius": 90, "bank": 3 }
+  ]
+}
