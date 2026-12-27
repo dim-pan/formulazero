@@ -39,6 +39,8 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   `VITE_*` variables it reads. It makes `patch.json` (git-ignored) from `patch.template.json`.
 - Vercel deploys `main` and branches named `preview/...` only (`vercel.json`).
 - `reports/physics.md` - written by the physics tests; numbers to compare with real data.
+- `docs/porting.md` - what is platform, racing game or this vehicle; read it before adding a vehicle or porting to a new game.
+  New vehicles implement `Vehicle` (`packages/sim/src/vehicle.ts`); `golden.test.ts` pins the physics bit for bit.
 
 ## Rules
 - No F1 branding in the product: no "F1", "Formula 1", team, driver or sponsor names, liveries or
