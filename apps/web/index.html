@@ -85,7 +85,7 @@
           // The loading screen shows the linked track's photo (TRACK_ART in homeArt.ts); main.ts sets it after the menu.
           if (!home && !linkNote) {
             var map = q.get('map') || 'brianza-park';
-            var bg = /^(brianza-park|dois-lagos|pearl-marina|goldstone|eau-bleue|sandia-park|bergspiel)$/.test(map) ? '/home/' + map + '.webp' : '/loader-bg.webp', pre = document.createElement('link');
+            var bg = /^(brianza-park|dois-lagos|pearl-marina|goldstone|eau-bleue|sandia-park|bergspiel|port-azur)$/.test(map) ? '/home/' + map + '.webp' : '/loader-bg.webp', pre = document.createElement('link');
             document.documentElement.style.setProperty('--ld-bg', 'url(' + bg + ')');
             pre.rel = 'preload'; pre.as = 'image'; pre.href = bg; pre.fetchPriority = 'high';
             document.head.appendChild(pre);
