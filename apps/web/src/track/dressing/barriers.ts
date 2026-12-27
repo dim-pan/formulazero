@@ -30,9 +30,9 @@ function runs(ground: TrackGround): Run[] {
     let cur: Run | null = null;
     for (let k = 0; k <= n; k++) {
       const i = k % n, s = k * step;
-      const kind = kindAt(s % ground.length, side), fence = fenceAt(s % ground.length, side);
+      const kind = kindAt(s % ground.length, side, ground.data.street), fence = fenceAt(s % ground.length, side, ground.data.street);
       const lp = linePoint(ground, side, i);
-      const shift = tyreAt(s % ground.length, side) * TYRE_DEPTH;
+      const shift = tyreAt(s % ground.length, side, ground.data.street) * TYRE_DEPTH;
       const raw: Frame = { x: lp.x, y: lp.y, z: lp.z, ox: lp.ox, oz: lp.oz, tx: lp.tx, tz: lp.tz };
       const f: Frame = { ...raw, x: lp.x + lp.ox * shift, z: lp.z + lp.oz * shift };
       if (cur && cur.kind === kind && cur.fence === fence) { cur.frames.push(f); cur.raw.push(raw); continue; }
@@ -141,11 +141,11 @@ export function buildBarrierGeos(ground: TrackGround): BarrierGeos {
     const raw = run.raw, step = ground.data.step;
     const sOf = (k: number) => ((run.k0 + k) * step) % ground.length;
     for (let k = 0; k < raw.length - 1; k++) {
-      if (tyreAt(sOf(k), side) <= 0 && tyreAt(sOf(k + 1), side) <= 0) continue;
+      if (tyreAt(sOf(k), side, ground.data.street) <= 0 && tyreAt(sOf(k + 1), side, ground.data.street) <= 0) continue;
       // Belts carry sponsor banners like the walls; one 4:1 tile spans two 2 m segments.
       const slot = AD_SLOTS.banner[hash(run.k0 + (k >> 3), side + 5) % AD_SLOTS.banner.length];
       board(ads, raw[k], raw[k + 1], -0.01, -0.05, 1.0, slotUV(slot, k % 2, 2), side);
-      if (tyreAt(sOf(k), side) < 0.6) continue;
+      if (tyreAt(sOf(k), side, ground.data.street) < 0.6) continue;
       for (let u = 0.31; u < step; u += 0.62) {
         const t = u / step, a = raw[k], b2 = raw[k + 1];
         const f: Frame = { ...a, x: a.x + (b2.x - a.x) * t, y: a.y + (b2.y - a.y) * t, z: a.z + (b2.z - a.z) * t };

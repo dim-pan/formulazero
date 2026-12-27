@@ -39,7 +39,19 @@ let loop = first.nds.slice(first.nds.indexOf(startOsm));
 const wayOf = loop.map(() => first.tags.name ?? '');
 const used = new Set([first.id]);
 for (;;) {
-  const next = byFirst.get(loop[loop.length - 1]);
+  const end = loop[loop.length - 1];
+  let next = byFirst.get(end);
+  // City streets are mapped in their everyday direction: take a two-way member backwards when only its far end meets the lap.
+  if (!next || used.has(next.id)) {
+    const back = lapWays.find((w) => !used.has(w.id) && w.nds[w.nds.length - 1] === end);
+    if (back) next = { ...back, nds: [...back.nds].reverse() };
+    else if (cfg.street) {
+      // Mapping gaps of a few metres where two streets meet: join the nearest loose end.
+      const gap = (n) => { const [a, b] = [end, n].map((k) => toUtm(...circuit.nodes.get(k))); return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      const near = lapWays.filter((w) => !used.has(w.id)).flatMap((w) => [[gap(w.nds[0]), w, false], [gap(w.nds.at(-1)), w, true]]).sort((p, q) => p[0] - q[0])[0];
+      if (near && near[0] < 25) next = { ...near[1], nds: [end, ...(near[2] ? [...near[1].nds].reverse() : near[1].nds)] };
+    }
+  }
   if (!next || used.has(next.id)) break;
   used.add(next.id);
   for (const n of next.nds.slice(1)) { loop.push(n); wayOf.push(next.tags.name ?? ''); }
@@ -79,7 +91,14 @@ for (let i = 1; i < ctrl.length; i++) {
   if (Math.hypot(ctrl[i][0] - p[0], ctrl[i][1] - p[1]) > 1.5) keep.push(i);
 }
 ctrl = keep.map((i) => ctrl[i]);
-const ctrlWay = keep.map((i) => wayOf[i]);
+let ctrlWay = keep.map((i) => wayOf[i]);
+// Leave out the mapped nodes in these stretches (m along the lap), where streets are drawn past each other: the curve bridges them.
+if (cfg.dropSpans) {
+  let acc = 0;
+  const at = ctrl.map((p, i) => (i ? (acc += Math.hypot(p[0] - ctrl[i - 1][0], p[1] - ctrl[i - 1][1])) : 0));
+  const ok = at.map((s) => !cfg.dropSpans.some(([a, b]) => s > a && s < b));
+  ctrl = ctrl.filter((_, i) => ok[i]); ctrlWay = ctrlWay.filter((_, i) => ok[i]);
+}
 
 // ---------- centreline: centripetal Catmull-Rom, resampled every STEP metres ----------
 function catmull(p0, p1, p2, p3, t) {

@@ -2,7 +2,7 @@
 import type { Side } from '@fz/sim/track/barrierLine';
 import { TRACK_ALIASES } from '@fz/sim/rules';
 
-export type Country = 'it' | 'br' | 'ae' | 'gb' | 'be' | 'es' | 'at' | 'world';
+export type Country = 'it' | 'br' | 'ae' | 'gb' | 'be' | 'es' | 'at' | 'mc' | 'world';
 /** Where trackside things stand, in lap metres from the start/finish line. registry.test.ts checks the ranges. */
 export interface Dressing {
   /** Cap on grandstand rows: smaller, full stands (fewer people, less crowd work per frame). null keeps them as built. */
@@ -27,6 +27,8 @@ export interface TrackInfo {
   id: string;
   /** Shown in the game; never the venue's real name. */
   name: string;
+  /** Work in progress: opens by its address only, never listed (VITE_TRACKS can list it). */
+  preview?: true;
   country: Country;
   /** Licence credits for the circuit data, shown in the corner. */
   credits: string;
@@ -186,6 +188,26 @@ export const TRACKS: readonly TrackInfo[] = [
       cameraCranes: [[350, 1], [1300, -1], [2400, 1], [3300, -1]],
     },
   },
+  {
+    id: 'port-azur',
+    name: 'Port Azur',
+    country: 'mc',
+    credits: 'Map data © OpenStreetMap contributors · Elevation and imagery: © IGN, Licence Ouverte 2.0',
+    raceDay: { date: '2026-06-07', utcOffset: 2 }, // CEST; sunrise ~05:48, sunset ~21:08 (estimates)
+    clock: { Morning: '08:30', Midday: '13:00', Afternoon: '15:30', 'Golden hour': '19:50', Sunset: '20:35' },
+    realPoleMs: null,
+    dressing: {
+      standRows: null,
+      fenceZones: [], // no spectators at the fence yet
+      gantry: 0,
+      footbridges: [],
+      bankingBridge: null,
+      distanceBoards: [],
+      marshalEvery: 300,
+      lightPoles: null, // the city has its own lamp posts
+      cameraCranes: [],
+    },
+  },
 ];
 
 /** The player-made track this page is on (community.ts); never listed with the built-in ones. */
@@ -198,14 +220,14 @@ export const trackInfo = (id: string | null | undefined): TrackInfo | null => (g
 /** Tracks players can load: the VITE_TRACKS ids if set, else all of them. */
 const listed = (import.meta.env?.VITE_TRACKS as string | undefined)?.split(',').map((s) => s.trim()).filter(Boolean);
 export const ACTIVE_TRACKS: readonly TrackInfo[] = (() => {
-  const on = listed ? TRACKS.filter((t) => listed.includes(t.id)) : TRACKS;
+  const on = listed ? TRACKS.filter((t) => listed.includes(t.id)) : TRACKS.filter((t) => !t.preview);
   return on.length ? on : TRACKS.slice(0, 1);
 })();
 export const DEFAULT_TRACK = ACTIVE_TRACKS[0];
 /** An active track by id or old id, or null (a disabled or unknown id). */
 export const activeTrack = (id: string | null | undefined): TrackInfo | null => {
   const key = id ? TRACK_ALIASES[id] ?? id : id;
-  return guest && (guest.id === key || guestMap === key) ? guest : ACTIVE_TRACKS.find((t) => t.id === key) ?? null;
+  return guest && (guest.id === key || guestMap === key) ? guest : ACTIVE_TRACKS.find((t) => t.id === key) ?? TRACKS.find((t) => t.preview && t.id === key) ?? null;
 };
 
 /** Nothing trackside: for the test pad or an unregistered track. */

@@ -185,6 +185,42 @@ const TRACKS = {
     imageryLicence: 'CC BY-SA 4.0',
     buildings: { pit: '118364939' }, // the pit building along the start straight
   },
+  'port-azur': {
+    name: 'Port Azur',
+    street: true, // built by street.mjs: walls at the road edge, a city from laser-scan heights
+    relation: 148194,
+    startNode: 4937755860,
+    excludeWays: [1388331347], // pit exit
+    dropSpans: [[630, 675]], // two streets mapped past each other
+    hairpin: [1240, 1310], // m along the mapped lap
+    tunnel: [1528, 1890], // m along the lap, OSM tunnel ways
+    halfWidth: { base: 5, spans: [[1235, 1325, 7.1], [3150, 3336, 5.5], [0, 130, 5.5]] }, // m, estimates checked against the photo
+    flat: [[0, 175, [1]], [2380, 2890, [-1, 1]], [3010, 3336, [1]]], // quays, lap m and side
+    pools: [[[46.2, 25], [65, 22.8], [73.2, 72.4], [54, 74.8]]], // corners, off the photo
+    pits: { from: 3165, to: 45, side: 1, gap: 11, depth: 11, h: 10.8 }, // m, estimates
+    // Temporary stands: lap m, side, length, rows, first row height, gap behind the barrier. Places estimated from the photo.
+    stands: [[2430, 1, 62, 12, 1.6, 3], [2492, 1, 34, 12, 1.6, 3], [100, 1, 44, 7, 1.2, 3], [2795, 1, 64, 14, 1.8, 3], [2778, -1, 40, 12, 1.6, 4], [2826, -1, 40, 12, 1.6, 4], [2222, 1, 40, 6, 1.2, 3]],
+    roofs: ['161769674'], // landmarks with their scanned roof shape
+    styles: { r8280869: 'belle', 161769674: 'ornate', 157719654: 'ornate', r2093796: 'tower', 94399684: 'tower', 94399535: 'concrete', 161880705: 'belle', 94399922: 'tower', 952067351: 'plain' },
+    landmarks: [{ kind: 'palace', x: 547.5, z: -448.7, yaw: -0.907 }], // front line of the casino footprint
+    palms: [[505, -492], [511, -491], [518, -486], [524, -485], [528, -475], [534, -475], [508, -473], [512, -466], [516, -457], [522, -462]], // on the square, seen in the scan
+    seaPoint: [780, 150], // any point of open sea, world x and z
+    bbox: { w: 7.4110, s: 43.7270, e: 7.4370, n: 43.7470 },
+    utm: { zone: 32, south: false },
+    geoidUndulation: 49, // m, on the Riviera (estimate); IGN69 heights
+    terrain: 'ign-lidar-hd',
+    imagery: 'ign-ortho',
+    backdrop: { size: 12000, cell: 40, photo: 2048 }, // m, m, px
+    photoCell: 0.25,
+    imageryCell: 0.5,
+    grid: { slots: 22, first: 3, spacing: 8, firstSide: -1, offset: 2.4, width: 3.2 }, // estimate
+    look: { kerb: ['#c81e1e', '#ecece4'], paint: '#3f78c9', cleanEdges: true },
+    attribution: [
+      'Centreline, streets and buildings: (c) OpenStreetMap contributors, ODbL 1.0',
+      'Elevation, building heights and ground imagery: (c) IGN, LiDAR HD and BD ORTHO, Licence Ouverte 2.0',
+    ],
+    imageryLicence: 'Licence Ouverte 2.0 (IGN)',
+  },
 };
 
 export const ID = process.env.TRACK ?? 'brianza-park';

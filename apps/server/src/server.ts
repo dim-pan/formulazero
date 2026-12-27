@@ -161,7 +161,7 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
       if (!room) {
         const rules = TRACKS[track];
         room = new Room(m.room, track, now, {
-          maxCars: Math.min(maxPlayers, rules.gridSlots), seatCap: maxPlayers, contact: m.contact !== false, public: m.public === true, lengthM: rules.lengthM, minLapMs: rules.minLapMs,
+          maxCars: Math.min(maxPlayers, rules.gridSlots), seatCap: maxPlayers, contact: m.contact !== false, public: m.public === true && !rules.preview /* nobody else could see it */, lengthM: rules.lengthM, minLapMs: rules.minLapMs,
           onResult, freshRatings: opts.ratings, nextDriverS: () => arrivals.waitS(),
         });
         if (draining) room.race.drain();

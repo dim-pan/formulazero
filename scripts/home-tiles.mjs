@@ -43,6 +43,9 @@ const TILES = {
   bergspiel: 'Re-shoot this exact in-game view as a real aerial photograph of the uphill run to turn 3 at the Red Bull Ring in Spielberg, Austria: same camera angle and composition, same climbing straight, '
     + 'the red and white kerbs, run-off, catch fencing and the grandstand on the hillside, green Styrian alpine meadows and forested mountains behind, with the teal and black race car climbing. '
     + `Clear golden-hour alpine light, long soft shadows, telephoto compression. Plain unbranded boards, no energy drink branding. ${LOOK}`,
+  'port-azur': 'Re-shoot this exact in-game view as a real aerial photograph of the Grand Hotel hairpin on the street circuit in Monte Carlo, Monaco: same camera angle and composition, same tight corner shape, '
+    + 'the red and white kerb, steel barriers and catch fencing right at the road edge, stone retaining walls, pale Riviera apartment buildings with balconies, palms and Mediterranean pines, with the teal and black race car turning through the hairpin. '
+    + `Warm late-afternoon Riviera sun, long soft shadows, telephoto compression. Plain unbranded boards, no signs on the buildings. ${LOOK}`,
   // Winter holidays: the current tile restaged in snow (reference: that tile's own picture).
   'winter-background': `Restage this exact photo in winter at blue hour: same camera angle and composition, the grandstands, gantry and track edges under fresh snow, the racing surface cleared but frosty, warm festive string lights along the grandstand roofs and gantry, two snow-covered fir trees with warm lights beside the track. Clear air: no falling snow, no snowflakes, no specks in the sky (the game animates the snowfall). ${LOOK}`,
   'winter-time-trial': `${WINTER} The car at full speed with panning motion blur on the wheels and background, a dark treeline of fir trees with a few strung with warm lights, floodlit grandstand, deep blue dusk sky. ${LOOK}`,

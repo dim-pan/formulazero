@@ -27,14 +27,14 @@ const press: Page = {
 <section>
   <h2>About the game</h2>
   <p>FormulaZero puts a 2026-spec hybrid race car in your browser. The car follows the published 2026 technical rules: a turbo engine and a 350 kW electric motor, a small battery charged under braking, and movable aerodynamics with a low-drag straight mode. Tyres heat up and lose grip when they overheat, and every lap is a puzzle of where to spend the battery.</p>
-  <p>The seven circuits, from <a href="/tracks/brianza-park/">Brianza Park</a> in Italy and <a href="/tracks/eau-bleue/">Eau Bleue</a> in Belgium to <a href="/tracks/pearl-marina/">Pearl Marina</a> in the United Arab Emirates (<a href="/tracks/">all tracks</a>), are rebuilt from OpenStreetMap layouts, survey elevation and satellite imagery. Players set laps on a global <a href="/leaderboard/">leaderboard</a>, race the ghosts of faster drivers, and race each other online with Elo-style <a href="/rankings/">driver rankings</a>.</p>
+  <p>The eight circuits, from <a href="/tracks/brianza-park/">Brianza Park</a> in Italy and <a href="/tracks/eau-bleue/">Eau Bleue</a> in Belgium to <a href="/tracks/pearl-marina/">Pearl Marina</a> in the United Arab Emirates (<a href="/tracks/">all tracks</a>), are rebuilt from OpenStreetMap layouts, survey elevation and satellite imagery. Players set laps on a global <a href="/leaderboard/">leaderboard</a>, race the ghosts of faster drivers, and race each other online with Elo-style <a href="/rankings/">driver rankings</a>.</p>
   <p>On X: the <a href="${VIDEOS.trailer.post}" rel="noopener">launch video</a> (over 215,000 views) and the <a href="${VIDEOS.multiplayer.post}" rel="noopener">multiplayer launch video</a>.</p>
 </section>
 <section>
   <h2>Features</h2>
   ${list([
     'A 2026-spec hybrid race car: turbo engine plus 350 kW electric motor, energy strategy and active aero.',
-    'Seven real-world circuits rebuilt from map, elevation and satellite data.',
+    'Eight real-world circuits rebuilt from map, elevation and satellite data.',
     'Time trial with a global leaderboard, verified laps and ghost cars.',
     'Online multiplayer for up to eight cars, with public quick play, private rooms and ranked driver ratings.',
     'Keyboard, controller, racing wheel and touch controls, or use a phone as the steering wheel.',
@@ -60,6 +60,7 @@ const press: Page = {
     <li><a href="/home/eau-bleue.webp" download><img src="/home/eau-bleue.webp" alt="Eau Bleue" loading="lazy" />Eau Bleue (1280x714)</a></li>
     <li><a href="/home/sandia-park.webp" download><img src="/home/sandia-park.webp" alt="Sandía Park" loading="lazy" />Sandía Park (1280x714)</a></li>
     <li><a href="/home/bergspiel.webp" download><img src="/home/bergspiel.webp" alt="Bergspiel" loading="lazy" />Bergspiel (1280x714)</a></li>
+    <li><a href="/home/port-azur.webp" download><img src="/home/port-azur.webp" alt="Port Azur" loading="lazy" />Port Azur (1280x714)</a></li>
     <li><a href="/home/multiplayer.webp" download><img src="/home/multiplayer.webp" alt="Multiplayer" loading="lazy" />Multiplayer (960x549)</a></li>
     <li><a href="/announce/ghosts.jpg" download><img src="/announce/ghosts.jpg" alt="Ghost cars" loading="lazy" />Ghost cars</a></li>
     <li><a href="/icon-512.png" download><img src="/icon-512.png" alt="FormulaZero icon" loading="lazy" style="object-fit:contain;background:#0a0d12" />Icon (512x512)</a></li>

@@ -12,6 +12,7 @@ Credit "FormulaZero, playformula0.com". Most were made with models on [fal.ai](h
 | Files | Made with |
 |---|---|
 | `public/textures/surfaces/`, `public/textures/car/`, `asphalt.jpg` | fal.ai (Patina, FLUX) |
+| `public/textures/city/` | fal.ai (`scripts/track/city-textures.mjs`) |
 | `public/textures/trees/`, `public/textures/crowd.png` | fal.ai (FLUX, BiRefNet) |
 | `public/crowd/`, `public/models/helmet.glb`, `public/dressing/camera-crane.glb` | Meshy on fal.ai |
 | `public/home/` | fal.ai (Nano Banana Pro, FLUX) |
@@ -24,7 +25,7 @@ Each `track.json` lists its sources under `attribution`. Keep those credits visi
 | What | Source | Licence |
 |---|---|---|
 | Layouts, walls, buildings, woodland; and data derived from them (`track.json`, `raceline.json`, `packages/sim/src/calibration/monzaTrack.ts`) | (c) OpenStreetMap contributors | ODbL 1.0 |
-| `ground.jpg`, `trees.bin`, widths, kerbs, run-off (all tracks but Dois Lagos) | SkySat images (c) Planet Labs, Inc. | CC BY-SA 4.0 |
+| `ground.jpg`, `trees.bin`, widths, kerbs, run-off (all tracks but Dois Lagos and Port Azur) | SkySat images (c) Planet Labs, Inc. | CC BY-SA 4.0 |
 | The same for Dois Lagos, and its elevation | Prefeitura de Sao Paulo, GeoSampa | CC BY-SA 4.0 |
 | Elevation, Brianza Park | Regione Lombardia, DTM 5x5 | CC BY 4.0 |
 | Elevation, Pearl Marina | Copernicus DEM GLO-30, (c) DLR e.V. and Airbus | Copernicus DEM licence |
@@ -32,6 +33,7 @@ Each `track.json` lists its sources under `attribution`. Keep those credits visi
 | Elevation, Eau Bleue | Relief de la Wallonie, (c) SPW | Credit required; exact terms not confirmed |
 | Elevation, Sandia Park | ICGC | CC BY 4.0 |
 | Elevation, Bergspiel | BEV | CC BY 4.0 |
+| Port Azur: elevation, building heights, trees, sea outline (`terrain.bin`, `city.json`, `trees.bin`, `sea.png`), photos and hills (`ground.jpg`, `hills.*`) | (c) IGN, LiDAR HD, BD ORTHO and RGE ALTI | Licence Ouverte 2.0; coverage outside France not confirmed |
 
 Details: [docs/data-sources.md](docs/data-sources.md).
 

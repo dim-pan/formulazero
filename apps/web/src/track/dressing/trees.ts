@@ -71,13 +71,15 @@ function prepare(ground: TrackGround, p: TreePositions): Trees {
     t.variant[i] = p.sp[i] * VARIANTS + (p.rot[i] & 1);
     // Trees 0.75-1.25 of the species height; understory varies more.
     t.scale[i] = p.sp[i] === 5 ? 0.55 + (p.size[i] / 255) * 0.8 : 0.75 + (p.size[i] / 255) * 0.5;
+    if (ground.data.street) t.scale[i] = p.size[i] / 200; // measured height over the species height
+    const leaf = ground.data.street ? [0.62, 0.583, 0.62] : [1, 1, 1]; // darker evergreen leaves by the sea
     t.yaw[i] = (p.rot[i] / 256) * Math.PI * 2;
     // Small hue and brightness spread per tree; a few already turning in early September.
     const h = p.tint[i] / 255;
     c.setRGB(0.88 + 0.24 * h, 0.9 + 0.16 * ((h * 7) % 1), 0.85 + 0.2 * ((h * 13) % 1));
     if (h > 0.94) c.setRGB(1.35, 1.1, 0.6);
     const st = SPECIES[p.sp[i]].tint;
-    t.tint[i * 3] = c.r * st[0]; t.tint[i * 3 + 1] = c.g * st[1]; t.tint[i * 3 + 2] = c.b * st[2];
+    t.tint[i * 3] = c.r * st[0] * leaf[0]; t.tint[i * 3 + 1] = c.g * st[1] * leaf[1]; t.tint[i * 3 + 2] = c.b * st[2] * leaf[2];
   }
   return t;
 }

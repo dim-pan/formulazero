@@ -325,4 +325,51 @@ if (cfg.imagery === 'geosampa-orto-2020') {
   }
   writeFileSync(join(CACHE, 'orto.json'), JSON.stringify({ xmin: ext.xmin, ymax: ext.ymax, width: W, height: H, cell, crs: 'EPSG:31983' }, null, 2));
 }
+if (cfg.terrain === 'ign-lidar-hd') {
+  // IGN LiDAR HD (France and Monaco, Licence Ouverte 2.0): bare ground and height above ground, 1 m raw float grids in UTM.
+  const ext = utmExtent(1), W = ext.xmax - ext.xmin, H = ext.ymax - ext.ymin, TILE = 1000;
+  for (const [layer, file] of [['MNT', 'ground1.bin'], ['MNH', 'above1.bin']]) {
+    if (existsSync(join(CACHE, file)) && !force) continue;
+    const grid = new Float32Array(W * H);
+    for (let ty = 0; ty < H; ty += TILE) for (let tx = 0; tx < W; tx += TILE) {
+      const w = Math.min(TILE, W - tx), h = Math.min(TILE, H - ty), x0 = ext.xmin + tx, y1 = ext.ymax - ty;
+      const q = new URLSearchParams({
+        SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: `IGNF_LIDAR-HD_${layer}_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93`, STYLES: '',
+        CRS: 'EPSG:32632', BBOX: `${x0},${y1 - h},${x0 + w},${y1}`, WIDTH: String(w), HEIGHT: String(h), FORMAT: 'image/x-bil;bits=32',
+      });
+      const buf = readFileSync(await download(`https://data.geopf.fr/wms-r?${q}`, `${layer}-${tx}-${ty}.bil`, {}, 'image/'));
+      if (buf.length !== w * h * 4) throw new Error(`${layer}: expected ${w * h * 4} bytes, got ${buf.length}`);
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) grid[(ty + r) * W + tx + c] = buf.readFloatLE((r * w + c) * 4);
+    }
+    writeFileSync(join(CACHE, file), Buffer.from(grid.buffer));
+  }
+  writeFileSync(join(CACHE, 'lidar.json'), JSON.stringify({ ...ext, width: W, height: H, cell: 1 }));
+}
+
+if (cfg.imagery === 'ign-ortho') {
+  // BD ORTHO (IGN, Licence Ouverte 2.0), mosaicked at photoCell m per pixel.
+  const cell = cfg.photoCell, ext = utmExtent(1), TILE = 2000;
+  const W = Math.round((ext.xmax - ext.xmin) / cell), H = Math.round((ext.ymax - ext.ymin) / cell);
+  if (!existsSync(join(CACHE, 'orto.jpg')) || force) {
+    const parts = [];
+    for (let ty = 0; ty < H; ty += TILE) for (let tx = 0; tx < W; tx += TILE) {
+      const w = Math.min(TILE, W - tx), h = Math.min(TILE, H - ty), x0 = ext.xmin + tx * cell, y1 = ext.ymax - ty * cell;
+      const q = new URLSearchParams({
+        SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: 'ORTHOIMAGERY.ORTHOPHOTOS.BDORTHO', STYLES: '', CRS: 'EPSG:32632',
+        BBOX: `${x0},${y1 - h * cell},${x0 + w * cell},${y1}`, WIDTH: String(w), HEIGHT: String(h), FORMAT: 'image/jpeg',
+      });
+      parts.push({ input: await download(`https://data.geopf.fr/wms-r?${q}`, `orto-${tx}-${ty}.jpg`, {}, 'image/'), left: tx, top: ty });
+    }
+    await sharp({ create: { width: W, height: H, channels: 3, background: { r: 20, g: 40, b: 60 } } }).composite(parts).jpeg({ quality: 92 }).toFile(join(CACHE, 'orto.jpg'));
+  }
+  writeFileSync(join(CACHE, 'orto.json'), JSON.stringify({ xmin: ext.xmin, ymax: ext.ymax, width: W, height: H, cell }));
+}
+if (cfg.backdrop) {
+  // Mountains round the city, coarse: IGN RGE ALTI heights and the aerial photo over a wide square.
+  const { size, cell, photo } = cfg.backdrop, n = Math.round(size / cell), [ce, cn] = toUtm((cfg.bbox.s + cfg.bbox.n) / 2, (cfg.bbox.w + cfg.bbox.e) / 2).map(Math.round);
+  const wms = (layer, format, px, extra = '') => `https://data.geopf.fr/wms-r?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: layer, STYLES: '', CRS: 'EPSG:32632', BBOX: [ce - size / 2, cn - size / 2, ce + size / 2, cn + size / 2].join(), WIDTH: String(px), HEIGHT: String(px), FORMAT: format })}${extra}`;
+  await download(wms('ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', 'image/x-bil;bits=32', n), 'hills.bil', {}, 'image/');
+  await download(wms('ORTHOIMAGERY.ORTHOPHOTOS.BDORTHO', 'image/jpeg', photo), 'hills.jpg', {}, 'image/');
+  writeFileSync(join(CACHE, 'hills.json'), JSON.stringify({ xmin: ce - size / 2, ymax: cn + size / 2, size, cell, n }));
+}
 console.log('done');

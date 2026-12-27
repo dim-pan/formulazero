@@ -56,7 +56,7 @@ describe('racing line shape on every track', () => {
     return r;
   };
 
-  for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel']) {
+  for (const id of ['brianza-park', 'dois-lagos', 'pearl-marina', 'goldstone', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
     it(`${id}: no kinks tighter than a slow hairpin`, () => {
       const { D, off } = load(id);
       expect(tightest(D, off)).toBeGreaterThan(8);

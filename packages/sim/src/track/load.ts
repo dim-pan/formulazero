@@ -19,6 +19,7 @@ export const START_BEFORE_LINE: Record<string, number> = {
   goldstone: 500, // before the last fast corners
   'eau-bleue': 600, // before the final chicane
   'sandia-park': 450, // into the long final corner
+  'port-azur': 420, // before the last hairpin
   bergspiel: 400, // before the last two right-handers
 };
 export const startBefore = (id: string): number => START_BEFORE_LINE[id] ?? 150;

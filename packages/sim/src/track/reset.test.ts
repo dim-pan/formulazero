@@ -7,7 +7,7 @@ import { TrackGround } from './ground';
 
 // Players: "bounce of reset in sloping ground". Placed level on a hill, the car was thrown up to 1.5 m into the air.
 describe('reset on a slope', () => {
-  for (const id of ['dois-lagos', 'eau-bleue', 'sandia-park', 'bergspiel']) {
+  for (const id of ['dois-lagos', 'eau-bleue', 'sandia-park', 'bergspiel', 'port-azur']) {
     it(`${id}: settles without a hop, at rest and rolling`, { timeout: 60000 }, () => {
       const data = JSON.parse(readFileSync(`public/track/${id}/track.json`, 'utf8')) as TrackData, bin = readFileSync(`public/track/${id}/terrain.bin`);
       const ground = new TrackGround(data, terrainFromBin(data.terrain, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)));

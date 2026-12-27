@@ -28,7 +28,7 @@ import { DebugOverlay } from './debug';
 import { DEFAULT_TIME, TIMES_OF_DAY, loadTimeOfDay, saveTimeOfDay, timeOfDayDate } from './timeOfDay';
 import { setOrigin } from './atmosphere';
 import { FLAGS, trackHref, trackLinks, trackPicker, type TrackPicker } from './flags';
-import { ACTIVE_TRACKS, DEFAULT_TRACK, activeTrack } from '../track/registry';
+import { ACTIVE_TRACKS, DEFAULT_TRACK, activeTrack, trackInfo } from '../track/registry';
 import { SUPERCLIP_KW, centrelinePath, deployNow, deployWhileSaving, inZones, planEnergy, type EnergyMode, type EnergyPlan } from '@fz/sim/strategy';
 import { ENERGY_CHOICES, ENERGY_MODES, defaultEnergy, type EnergyChoice } from './energyModes';
 import { CommunityError, DRAFT_ID, community, communityUrl, isCommunityMap, loadCommunity, mapParam, racelineOf } from '../track/community';
@@ -69,6 +69,7 @@ import { collideWalls, loadTrack } from '../track';
 import { createTrackMesh } from '../track/mesh';
 import type { GroundScatter } from '../track/scatter';
 import { createDressing } from '../track/dressing';
+import { createCity, type City } from '../track/city';
 import type { Seat } from '../track/dressing/stands';
 import { CrowdField } from './crowdAudio';
 import { createBarrierKit } from '../track/dressing/barrierKit';
@@ -300,9 +301,16 @@ if (trackMesh && scatter) {
     if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) guarded('render:ground_scatter', () => scatter.update(camera, performance.now() / 1000));
   };
 }
-// Trees download alongside the grandstands and crowd; the loading screen waits for both.
 /** An optional part failed to download even with retries: report it and carry on without it. */
 const skipPart = (part: string) => (e: unknown) => { console.error(e); trackEvent('load_part_skipped', { part, stage: loading.label, ...loadErrorProps(e) }); };
+// A street circuit's city: buildings, tunnel, harbour and mountains.
+const city: City | null = track?.ground.data.street ? await loading.track(createCity(track.ground, world.renderer, skipPart('hills')), 'city').catch((e: unknown) => {
+  skipPart('city')(e);
+  (trackMesh?.userData.addTerrain as (() => void) | undefined)?.(); // plain ground in its place
+  return null;
+}) : null;
+if (city) world.scene.add(city.group);
+// Trees download alongside the grandstands and crowd; the loading screen waits for both.
 const trees = track ? loading.track(createTrees(track.ground, world), 'trees').catch(skipPart('trees')) : null;
 // Grandstands and crowd are a graphics option: built at load when on, otherwise only once switched on.
 let stands: Promise<{ group: THREE.Group; crowd: CrowdField | null }> | null = null;
@@ -404,7 +412,7 @@ const crashHint = new CrashHint(banners, (a) => controls.press(a));
 // Time trial: open public races under the session panel, and a note when a driver waits alone.
 const onlineToast = MULTIPLAYER && !roomLink && !trailerMode && mapId !== 'pad'
   ? new OnlineToast(banners, () => !mp && !paused && !loading.active && !pilot && !!track,
-    (id) => ACTIVE_TRACKS.some((t) => t.id === id), () => mapId, !community())
+    (id) => ACTIVE_TRACKS.some((t) => t.id === id), () => mapId, !community() && !trackInfo(mapId)?.preview)
   : null;
 // What's new: unread live announcements, newest first, where VITE_ANNOUNCEMENTS enables it (desktop, mobile or both).
 const announcements = announcementsOn(import.meta.env.VITE_ANNOUNCEMENTS, phone ? 'mobile' : 'desktop') && !trailerMode && mapId !== 'pad'
@@ -1303,6 +1311,7 @@ function tick(now: number) {
     minimap?.setOthers(mp.minimapCars());
   }
   frameStage.now = 'sky';
+  city?.update(now / 1000, rig.camera, world.scene);
   world.atmosphere.follow();
   guarded('hud', () => hud.update(car.state, {
     camera: rig.mode, device: controls.device, aeroMode, fps, simMs, stepsPerFrame: steps, boost: input.boost,

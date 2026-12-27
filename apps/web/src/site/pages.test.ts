@@ -17,7 +17,7 @@ describe('info pages', () => {
     for (const p of pages) expect(sitemap).toContain(`https://playformula0.com${p.path}</loc>`);
   });
   it('cover every track, with its real length', () => {
-    expect(TRACK_PAGES.map((t) => t.id).sort()).toEqual(TRACKS.map((t) => t.id).sort());
+    expect(TRACK_PAGES.map((t) => t.id).sort()).toEqual(TRACKS.filter((t) => !t.preview).map((t) => t.id).sort());
     for (const t of TRACK_PAGES) expect(Number(t.lengthKm)).toBeCloseTo(LAP_RULES[t.id].lengthM / 1000, 2);
   });
   it('never name a real venue or series', () => {

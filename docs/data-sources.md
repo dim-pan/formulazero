@@ -249,3 +249,13 @@ and `python3 scripts/trees/build-trees.py`. All four use a 2018 Planet Labs SkyS
   are mostly conifers).
 - **To confirm:** the reuse terms of the Wallonia LiDAR model (the 2013-2014 model is published with no limitation
   beyond crediting the SPW; the 2021-2022 service carries no licence text).
+
+## Street circuit: Port Azur (Monaco)
+
+Built on 2026-12-27 by `scripts/track/street.mjs`. Opens at `?map=port-azur&mode=trial`.
+
+- **Lap:** OSM relation 148194, 3287.8 m after easing the mapped kinks by up to 1.6 m (published 3337 m).
+- **Heights, building heights, trees:** IGN LiDAR HD ground and height-above-ground models, 1 m. **Photo:** IGN BD ORTHO, 0.25 m. Licence Ouverte 2.0.
+- **Buildings:** OSM footprints; fronts are AI-generated textures (fal.ai), not the real facades.
+- **Estimates:** road and barrier widths, kerbs, pits, stands, tunnel section, grid, clock times and the minimum lap time.
+- **Not confirmed yet:** that the IGN licence covers the data inside Monaco.

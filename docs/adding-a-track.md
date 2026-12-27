@@ -132,6 +132,13 @@ also set grip, so a stray patch changes how the car behaves, not just how it loo
   more saturated), or the paint is drawn with the default green.
 - Walls come from the raw codes, before cleaning, so cleaning never moves barriers, stands or trees.
 
+## 7. Street circuits
+
+Set `street: true` in the config and build with `TRACK=<id> node scripts/track/fetch.mjs`, `street.mjs`, `raceline.mjs`, then
+`node scripts/track/outline.mjs <id>`. Barriers stand at the road edge and `city.json` holds the buildings, quays, boats and palms that
+`apps/web/src/track/city/` draws. `street.test.ts` drives a lap that must not touch a barrier.
+Keep `preview: true` in the registry and in `rules.ts` until it is ready: the track then opens only by its address.
+
 ## Past fixes, for reference
 | Problem | Fix |
 |---|---|

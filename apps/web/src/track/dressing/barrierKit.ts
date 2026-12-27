@@ -49,7 +49,7 @@ export function createBarrierKit(ground: TrackGround, renderer: THREE.WebGLRende
 
   const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   // Galvanised steel and satin printed vinyl: both pick up the sky from the environment map, no extra passes.
-  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85, side: THREE.DoubleSide });
+  const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ground.data.street ? 0.5 : 0.32, metalness: 0.85, /* tight corners aim the glint at the driver */  side: THREE.DoubleSide });
   const ads = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.42, side: THREE.DoubleSide });
   ads.onBeforeCompile = (sh) => {
     // Weathering: tyre spray on the lower edge, patchy dust and sun fade, panel seams; the sheen breaks up too.

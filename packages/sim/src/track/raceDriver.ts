@@ -23,6 +23,8 @@ const KERB_USE = 0.45; // car centre past the white line, fraction of the kerb w
 const KERB_TAPER = 20; // m over which the line comes off the end of a kerb
 const kerbUse = (kerb: number) => (kerb > 0.3 ? KERB_USE * Math.min(kerb, 2) : -0.8); // no kerb: 0.8 m inside
 const RELAX_SPAN = 10, RELAX_ITERS = 1500, RELAX_STEP = 0.05; // line smoothing: m, iterations, gain
+const HAIRPIN_R = 10, HAIRPIN_SPAN = 16; // m, a bend this tight over this far either side is a hairpin
+const HAIRPIN_HOLD = 40; // m either side of one where the given line is kept
 const LAT_GRIP = 0.95; // fraction of tyre peak used in corners
 const BRAKE_GRIP = 0.85; // fraction of tyre peak (and brake torque) used under braking
 const CURV_SPAN = 10; // m either side for the curvature circle
@@ -207,6 +209,14 @@ function relaxLine(D: TrackGround['data'], off: Float64Array): Float64Array<Arra
   };
   const eL = edge(D.kerbL), eR = edge(D.kerbR);
   const limL = Float64Array.from(eL, (e, i) => D.halfWidth[i] + e), limR = Float64Array.from(eR, (e, i) => D.halfWidth[i] + e);
+  // Round a hairpin tighter than the smoothing span this descent gets stuck on the inside: keep the given line there.
+  const gain = new Float64Array(n).fill(RELAX_STEP), c = Math.round(HAIRPIN_SPAN / D.step), hold = Math.round(HAIRPIN_HOLD / D.step);
+  for (let i = 0; i < n; i++) {
+    const a = (i - c + n) % n, b = (i + c) % n;
+    const ux = D.x[i] - D.x[a], uz = D.z[i] - D.z[a], vx = D.x[b] - D.x[i], vz = D.z[b] - D.z[i];
+    if ((Math.hypot(ux, uz) + Math.hypot(vx, vz)) / 2 > HAIRPIN_R * Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz))) continue;
+    for (let j = -hold; j <= hold; j++) gain[(i + j + n) % n] = 0;
+  }
   const o = Float64Array.from(off);
   const px = new Float64Array(n), pz = new Float64Array(n), lx = new Float64Array(n), lz = new Float64Array(n);
   for (let it = 0; it < RELAX_ITERS; it++) {
@@ -218,7 +228,7 @@ function relaxLine(D: TrackGround['data'], off: Float64Array): Float64Array<Arra
     for (let i = 0; i < n; i++) {
       const a = (i - k + n) % n, b = (i + k) % n;
       const gx = lx[a] + lx[b] - 2 * lx[i], gz = lz[a] + lz[b] - 2 * lz[i];
-      o[i] = Math.max(-limL[i], Math.min(limR[i], o[i] - RELAX_STEP * (gx * nx[i] + gz * nz[i])));
+      o[i] = Math.max(-limL[i], Math.min(limR[i], o[i] - gain[i] * (gx * nx[i] + gz * nz[i])));
     }
   }
   return o;
