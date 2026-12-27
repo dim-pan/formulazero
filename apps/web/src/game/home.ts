@@ -158,7 +158,7 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
           </nav>
           <div class="home-stats"><div class="home-drivers"><b><i class="home-ph"></i></b> drivers</div><div class="home-live"><i></i><span><i class="home-ph"></i> online</span></div></div>
           <div class="home-acct"><button type="button" class="home-signin" data-act="rate-signin"${storedAccount() ? ' hidden' : ''}>Sign in</button>
-            <button type="button" class="home-me" data-tab="profile"${storedAccount() ? '' : ' hidden'}>${PERSON}<bdi><i class="home-ph"></i></bdi></button>
+            <button type="button" class="home-me" data-tab="profile" title="Profile"${storedAccount() ? '' : ' hidden'}>${PERSON}<bdi><i class="home-ph"></i></bdi></button>
             <a class="home-github" href="${GITHUB_REPO}" target="_blank" rel="noopener" aria-label="Source code on GitHub">${GITHUB_LOGO}<span>GitHub</span></a>
             <div class="home-langdd" data-no-i18n>${dropdown('lang', 'Language / 语言', [{ value: 'en', label: 'English', short: 'EN' }, { value: 'zh', label: '中文' }], lang, GLOBE)}</div></div>
         </div>
@@ -551,10 +551,11 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
           : ['Get a driver rating', 'Finish a public race to get ranked.'];
       rateBox.hidden = !acct.loaded;
       el.querySelector<HTMLElement>('.home-signin')!.hidden = !acct.loaded || acct.signedIn;
-      // Signed in: the player's name in the header, a way to their profile.
+      // The way to the profile: the player's name, or "Profile" for guests (its icon on phones).
       const me = el.querySelector<HTMLElement>('.home-me')!;
-      me.hidden = !acct.signedIn;
-      me.querySelector('bdi')!.textContent = acct.name ?? 'Profile';
+      me.hidden = !acct.loaded && !acct.signedIn;
+      me.classList.toggle('guest', !acct.signedIn);
+      me.querySelector('bdi')!.textContent = (acct.signedIn && acct.name) || 'Profile';
       rateBox.classList.toggle('in', acct.signedIn);
       // One button: rated players go to their profile, everyone else gets how it works (with sign-in for guests).
       rateBox.innerHTML = `<span class="home-rate-text"><b>${title}</b><span>${line}</span></span><i class="home-rate-go" aria-hidden="true"></i>`;
