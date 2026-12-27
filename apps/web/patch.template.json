@@ -1,6 +1,4 @@
 {
-  "version": "0.9.5",
-  "channel": "private",
   "files": "dist-patch",
   "recipe": {
     "players": {

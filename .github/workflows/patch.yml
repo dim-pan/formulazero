@@ -50,12 +50,12 @@ jobs:
           SUPABASE: ${{ vars.VITE_SUPABASE_URL }}
           SERVER: ${{ vars.VITE_GAME_SERVER_URL }}
         run: |
-          # patch refuses a number it has seen, so the next one comes from its own list, not patch.json.
+          # patch refuses a number it has seen, so the next one comes from its own list.
           last=$(npx -y "$PCH" release list "$PROJECT" --json | jq -er '.data[].version' | sort -V | tail -1)
           next="${last%.*}.$(( ${last##*.} + 1 ))"
-          # The project and the hosts the game may reach come from the repo's variables.
+          # The project and the hosts the game may reach come from the repo's variables. patch.json is git-ignored: patch wants a clean commit.
           jq --arg v "$next" --arg p "$PROJECT" --arg db "${SUPABASE#https://}" --arg gs "${SERVER#wss://}" \
-            '.version = $v | .project = $p | .recipe.network.connect = ["https://\($db)", "wss://\($db)", "https://\($gs)", "wss://\($gs)"]' patch.json > patch.tmp && mv patch.tmp patch.json
+            '.version = $v | .project = $p | .recipe.network.connect = ["https://\($db)", "wss://\($db)", "https://\($gs)", "wss://\($gs)"]' patch.template.json > patch.json
           # "feat(menu): new thing (#12)" reads as "new thing" to players.
           notes=$(git log -1 --format=%s | sed -E 's/^[a-z]+(\([^)]*\))?!?: //; s/ \(#[0-9]+\)$//')
           notes="${NOTES:-$notes}"
