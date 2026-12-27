@@ -1,7 +1,7 @@
 // Snow on the home screen in the winter holidays: it falls behind the menu and piles up along its top.
 const COL = 3; // px per pile column
 /** The menu pieces snow settles on; the highest one at each x catches it. */
-const LEDGES = '.home-tab, .home-drivers, .home-live, .home-signin, .home-me, .home-langdd', PHONE_LEDGES = '.home-tab';
+const LEDGES = '.home-tab, .home-drivers, .home-live, .home-signin, .home-me, .home-github, .home-langdd', PHONE_LEDGES = '.home-tab';
 
 /** Starts the snow in `host`; returns a function that stops and removes it. Nothing for people who ask for less motion. */
 export function startSnow(host: HTMLElement): () => void {
