@@ -1798,6 +1798,7 @@ body.is-touch.board-open .banners { display: none; }
   .home-signin, .home-me, .home-langdd .dd-btn { padding: 6px 10px; font-size: 12px; }
   .home-acct { flex: 1 1 0; min-width: 0; justify-content: flex-end; } /* the name shrinks (with …) before anything wraps */
   .home-me { min-width: 0; max-width: none; }
+  .home-me.guest bdi { display: none; }
   .home-langdd { flex: none; }
 }
 /* Header counts while they load: a soft bar where the number goes. */
