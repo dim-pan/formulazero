@@ -9,6 +9,11 @@ import { SURFACES } from './surface';
 
 const DT = 1 / 2000;
 
+// Processors round the last digit differently (Macs are arm64, CI is x64), so each has its own fingerprints.
+const GOLDEN = process.arch === 'arm64'
+  ? { flat: 'df842f3cc936eaf5', bumpy: '954e1d3d15062d8d', noAssists: '31a29a11ff560c92', dropped: 'df789dfdffabd32c' }
+  : { flat: 'c61a43782e68ede4', bumpy: '3ace7a6268f58eff', noAssists: '59e952aa35cdcf35', dropped: 'b888d2d9d96336a9' };
+
 /** Wavy ground with a gravel band, a grass band and a kerb strip, so suspension, surfaces and sinkage all work. */
 const bumpy: Ground = {
   sample(x, z) {
@@ -72,11 +77,11 @@ function drive(ground: Ground, tweak?: (p: CarParams) => void, start = v3()): st
 }
 
 describe('sim determinism (golden)', () => {
-  it('flat ground, default assists', () => expect(drive({ sample: () => ({ height: 0, normal: v3(0, 1, 0) }) })).toBe('df842f3cc936eaf5'));
-  it('bumpy mixed surfaces, default assists', () => expect(drive(bumpy)).toBe('954e1d3d15062d8d'));
+  it('flat ground, default assists', () => expect(drive({ sample: () => ({ height: 0, normal: v3(0, 1, 0) }) })).toBe(GOLDEN.flat));
+  it('bumpy mixed surfaces, default assists', () => expect(drive(bumpy)).toBe(GOLDEN.bumpy));
   it('bumpy, assists off', () => expect(drive(bumpy, (p) => {
     p.assists.abs = false; p.assists.tc = 0; p.assists.autoShift = false; p.assists.coastStability = false; p.assists.smoothEngineBrake = false;
-  })).toBe('31a29a11ff560c92'));
+  })).toBe(GOLDEN.noAssists));
   it('dropped from height and rolled onto its body', () => {
     const p = car2026();
     const car = new Car(p, bumpy);
@@ -88,7 +93,7 @@ describe('sim determinism (golden)', () => {
       car.step(DT, { ...idleControls(), throttle: i < 2000 ? 1 : 0 });
       if (i % 500 === 499) acc = hash(acc + JSON.stringify(car.state) + car.bodyHits);
     }
-    expect(acc).toBe('df789dfdffabd32c');
+    expect(acc).toBe(GOLDEN.dropped);
     expect(car.bodyHits).toBeGreaterThan(0);
   });
   it('the drives reached every system', () => {
