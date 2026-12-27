@@ -36,7 +36,7 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
 - `.github/workflows/check.yml` - `npm run check` on every pull request; `main` only takes changes that pass it.
 - `.github/workflows/patch.yml` - every push to main goes public on patch.gg with the next free version number. Runs only where the
   `PATCH_PROJECT` variable is set; also needs the `PCH_TOKEN` secret and the
-  `VITE_*` variables it reads. It fills in `patch.json`'s project, version and hosts.
+  `VITE_*` variables it reads. It makes `patch.json` (git-ignored) from `patch.template.json`.
 - Vercel deploys `main` and branches named `preview/...` only (`vercel.json`).
 - `reports/physics.md` - written by the physics tests; numbers to compare with real data.
 

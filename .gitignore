@@ -15,3 +15,6 @@ apps/server/.cache/
 
 # Which kit files a player has published
 creator-kit/published.json
+
+# Made from patch.template.json when publishing to patch.gg
+apps/web/patch.json
