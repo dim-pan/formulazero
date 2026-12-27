@@ -24,6 +24,8 @@ export interface ServerOptions {
   origins?: (string | RegExp)[];
   /** Most players in one room (default and ceiling MAX_CARS), never above the track's grid. */
   maxPlayers?: number;
+  /** Abuse caps (default LIMITS). */
+  limits?: Partial<typeof LIMITS>;
   now?: () => number;
 }
 
@@ -46,6 +48,8 @@ export interface GameServer {
 export const RESTART_CODE = 1012;
 
 const HELLO_TIMEOUT_MS = 5000;
+/** Abuse caps, far above real use: a full race on one home or school network still fits. */
+export const LIMITS = { sockets: 500, socketsPerIp: 40, rooms: 150, messagesPerS: 400 };
 const DRAIN_MS = Math.max(...Object.values(TRACKS).map((t) => maxRaceMs(t.minLapMs)));
 /** Rooms with nobody left are closed after this long. */
 const EMPTY_ROOM_MS = 60_000;
@@ -63,6 +67,8 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
   const rooms = new Map<string, Room>();
   const emptySince = new Map<string, number>();
   const arrivals = new Arrivals(now);
+  const limits = { ...LIMITS, ...opts.limits };
+  const perIp = new Map<string, number>();
   let draining = false;
   /** Race results still being saved: a drain waits for them before the process exits. */
   const saving = new Set<Promise<void>>();
@@ -103,9 +109,20 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
     return list.some((o) => (typeof o === 'string' ? o === origin : o.test(origin)));
   };
 
-  const wss = new WebSocketServer({ server: http, maxPayload: 4096, verifyClient: ({ req }: { req: IncomingMessage }) => originOk(req) });
+  // Railway's proxy sets x-real-ip to the caller's address.
+  const ipOf = (req: IncomingMessage) => String(req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? '');
+  const wss = new WebSocketServer({
+    server: http, maxPayload: 4096,
+    verifyClient: ({ req }: { req: IncomingMessage }, done: (ok: boolean, code?: number) => void) => {
+      if (!originOk(req)) return done(false, 401);
+      done(wss.clients.size < limits.sockets && (perIp.get(ipOf(req)) ?? 0) < limits.socketsPerIp, 429);
+    },
+  });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const ip = ipOf(req);
+    perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
+    let second = 0, count = 0;
     const send = (m: ServerMessage) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); };
     const peer: Peer = {
       send,
@@ -121,6 +138,9 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
     const helloTimer = setTimeout(() => { if (!joined) ws.close(4002, 'no hello'); }, HELLO_TIMEOUT_MS);
 
     ws.on('message', async (data: RawData, isBinary: boolean) => {
+      const s = Math.floor(now() / 1000);
+      if (s !== second) { second = s; count = 0; }
+      if (++count > limits.messagesPerS) return ws.terminate();
       if (isBinary) {
         if (!joined) return;
         const m = decodeBinary(toBytes(data));
@@ -159,6 +179,7 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
       if (ws.readyState !== ws.OPEN) return;
       let room = rooms.get(m.room);
       if (!room) {
+        if (rooms.size >= limits.rooms) return fail('room_full', 'Too many races are open, try again in a minute');
         const rules = TRACKS[track];
         room = new Room(m.room, track, now, {
           maxCars: Math.min(maxPlayers, rules.gridSlots), seatCap: maxPlayers, contact: m.contact !== false, public: m.public === true && !rules.preview /* nobody else could see it */, lengthM: rules.lengthM, minLapMs: rules.minLapMs,
@@ -178,6 +199,8 @@ export async function startServer(opts: ServerOptions): Promise<GameServer> {
 
     ws.on('close', () => {
       clearTimeout(helloTimer);
+      const left = (perIp.get(ip) ?? 1) - 1;
+      if (left) perIp.set(ip, left); else perIp.delete(ip);
       if (joined) joined.room.disconnect(joined.userId, peer);
     });
     ws.on('error', () => ws.terminate());

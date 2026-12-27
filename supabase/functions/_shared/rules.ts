@@ -32,8 +32,9 @@ export const TRACKS: Record<string, { minLapMs: number; gridSlots: number; lengt
 /** Old track ids still sent by cached clients, mapped to the current id. */
 export const TRACK_ALIASES: Record<string, string> = { 'interlago': 'dois-lagos' };
 
-export const MAX_REPLAY_BYTES = 4_000_000;
+export const MAX_REPLAY_BYTES = 500_000; // the largest real one is 0.2 MB
 export const SUBMITS_PER_MINUTE = 5;
+export const SUBMITS_PER_DAY = 200; // the busiest real day is 31
 export const NAME_RE = /^[A-Za-z0-9_. -]{3,16}$/;
 
 /** Basic sanity checks on a submitted lap; returns a reason when it is rejected. */

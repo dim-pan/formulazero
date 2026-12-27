@@ -1,6 +1,6 @@
 // Records a time-trial lap: checks it, stores the input replay, and writes it with the service role.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { MAX_REPLAY_BYTES, SUBMITS_PER_MINUTE, TRACK_ALIASES, checkLap, dailyChallenge, dailyOpen } from '../_shared/rules.ts';
+import { MAX_REPLAY_BYTES, SUBMITS_PER_DAY, SUBMITS_PER_MINUTE, TRACK_ALIASES, checkLap, dailyChallenge, dailyOpen } from '../_shared/rules.ts';
 import { replayHeader, setupChanged } from '../_shared/setup.ts';
 import { parseCommunityId } from '../_shared/trackSpec.ts';
 import { ghostInputsValid, ghostValid } from '../_shared/ghost.ts';
@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
   const since = new Date(Date.now() - 60_000).toISOString();
   const { count } = await admin.from('laps').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since);
   if ((count ?? 0) >= SUBMITS_PER_MINUTE) return json({ error: 'too many submissions, try again in a minute' }, 429);
+  const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
+  const { count: today } = await admin.from('laps').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', dayAgo);
+  if ((today ?? 0) >= SUBMITS_PER_DAY) return json({ error: 'too many laps today, try again tomorrow' }, 429);
 
   const bytes = Uint8Array.from(atob(replay), (c) => c.charCodeAt(0));
   const header = bytes.length === 0 || bytes.length > MAX_REPLAY_BYTES ? null : await replayHeader(bytes);
