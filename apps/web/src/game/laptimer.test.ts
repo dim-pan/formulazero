@@ -126,6 +126,19 @@ describe('LapTimer track limits', () => {
     expect(timer.deletedByLimits).toBe(true);
   });
 
+  it('a barrier hit deletes the lap like track limits, and names itself on the lap it launched too', () => {
+    const timer = new LapTimer(L);
+    const t = drive(timer, L - 150, 50, 10); // on lap 1
+    timer.invalidate('barrier');
+    timer.nextInvalid = true;
+    timer.nextWhy = 'barrier';
+    expect(timer.deletedByLimits).toBe(true);
+    drive(timer, 350, 50, 55, 1 / 60, t);
+    expect(timer.lastLapWhy).toBe('barrier');
+    expect(timer.why).toBe('barrier');
+    expect(timer.deletedByLimits).toBe(true);
+  });
+
   it('a rewind is the reason shown over track limits, and the out lap is never deleted', () => {
     const timer = new LapTimer(L);
     drive(timer, L - 150, 50, 2);

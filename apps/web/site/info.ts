@@ -165,6 +165,7 @@ const fairPlay: Page = {
     'Every lap is sent with its sector times and a replay of the driver\'s inputs. The server checks the lap time is possible on that track, the sectors add up, and the game version is current.',
     'Ranked laps use the stock car. Driving aids (traction control, ABS, the automatic gearbox) and steering feel are yours to choose, but changing the car\'s physical setup puts you in Practice, where laps still time but do not post. The replay records the setup, so the server can check.',
     'Track limits: a lap is deleted when all four tyres go past the white line.',
+    'Barriers: a light brush is fine, but a lap is deleted when the car hits or leans on one.',
     'Rewinding during a lap makes that lap invalid.',
     'Each player can post a limited number of laps per minute.',
   ])}

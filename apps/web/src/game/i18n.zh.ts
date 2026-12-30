@@ -225,14 +225,14 @@ const EXACT: Record<string, string> = {
   'A rough guess: the server restarted recently, so it has not seen enough drivers arrive yet.': '粗略估计：服务器刚重启，还没有足够的车手加入数据。',
   'That account already has a player, signing in to it...': '该账号已有车手，正在登录…',
   'Not connected yet, try again in a moment': '尚未连接，请稍后再试', 'Multiplayer needs a connection': '多人模式需要网络连接',
-  'Lap invalidated': '本圈作废', 'Rewind used': '使用了回退', 'Track limits': '赛道限制', 'Lap deleted': '本圈已删除', 'Next lap deleted': '下一圈已删除',
+  'Lap invalidated': '本圈作废', 'Rewind used': '使用了回退', 'Track limits': '赛道限制', 'Barrier hit': '撞到护栏', 'Lap deleted': '本圈已删除', 'Next lap deleted': '下一圈已删除',
   'Lap deleted, and the next one': '本圈和下一圈都已删除', 'Final warning, next one is a time penalty': '最后警告，下次将被罚时',
   'Plug in your charger and turn off any battery saver mode.': '插上充电器并关闭省电模式。',
   'Close other tabs and apps, especially video calls, streams and other games.': '关闭其他标签页和应用，尤其是视频通话、直播和其他游戏。',
   'Privacy': '隐私', 'How to play': '玩法', 'Tracks': '赛道', 'Test pad': '测试场',
 
   // Lap post reasons (from the server)
-  'track limits': '超出赛道限制', 'rewind used': '使用了回退', 'offline': '离线', 'car setup changed (reset to stock)': '修改了赛车调校（请恢复原厂）',
+  'track limits': '超出赛道限制', 'barrier hit': '撞到护栏', 'rewind used': '使用了回退', 'offline': '离线', 'car setup changed (reset to stock)': '修改了赛车调校（请恢复原厂）',
   'stint too long, press R': '本节太长，请按 R', 'not signed in': '未登录', 'bad request': '请求无效', 'choose a name first': '请先取个名字',
   'too many submissions, try again in a minute': '提交太频繁，请一分钟后再试', 'could not save lap': '无法保存圈速',
   'the daily challenge changed, reload the page': '每日挑战已更新，请刷新页面', 'sign in with Google to enter the daily challenge': '登录以参加每日挑战', 'sign in to enter the daily challenge': '登录以参加每日挑战',

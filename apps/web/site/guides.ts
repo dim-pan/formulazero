@@ -107,7 +107,7 @@ const GUIDES: Guide[] = [
 </section>
 <section>
   <h2>Kerbs and track limits</h2>
-  <p>You can use the kerbs, but a lap is deleted when all four tyres go past the white line. Grass and gravel slow the car and can spin it. Rewinding (X) helps you practise a corner, but it makes that lap invalid.</p>
+  <p>You can use the kerbs, but a lap is deleted when all four tyres go past the white line, or when you hit a barrier (a light brush is fine). Grass and gravel slow the car and can spin it. Rewinding (X) helps you practise a corner, but it makes that lap invalid.</p>
 </section>
 <section>
   <h2>Learn from faster drivers</h2>
