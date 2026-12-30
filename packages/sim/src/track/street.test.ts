@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Car, idleControls } from '../car';
+import { Car, GRAVITY, idleControls } from '../car';
 import { car2026 } from '../params';
 import { terrainFromBin, type TrackData } from './data';
 import { barrierLines } from './barrierLine';
 import { TrackGround } from './ground';
+import { BarrierTouch } from './limits';
 import { RaceDriver } from './raceDriver';
 import { racingLine } from './racingLine';
 import { collideWalls } from './walls';
@@ -43,25 +44,38 @@ describe('street circuit', () => {
     expect(high).toBeLessThan(1);
   });
 
-  it('can be lapped without touching a barrier', { timeout: 120000 }, () => {
-    const params = car2026(), car = new Car(params, ground);
-    const driver = new RaceDriver(ground, racingLine(data, params, ref), params, { pace: 0.75 });
+  /** One lap by the race driver from the line. */
+  function lap(pace: number) {
+    const params = car2026(), car = new Car(params, ground), touch = new BarrierTouch();
+    const driver = new RaceDriver(ground, racingLine(data, params, ref), params, { pace });
     const p = ground.poseAt(0);
     car.reset({ x: p.x, y: p.y, z: p.z }, p.heading, driver.target(0) * 0.8);
-    const hits: number[] = [];
-    let last = 0, gone = 0, t = 0, slow = Infinity, slowAt = 0;
+    const hits: number[] = [], deleted: number[] = [];
+    let last = 0, gone = 0, t = 0, light = Infinity, lightAt = 0;
     for (; t < 200 && gone < ground.length; t += 1 / 2000) {
       car.step(1 / 2000, { ...idleControls(), ...driver.drive(car) });
-      const at = ground.locate(car.state.pos.x, car.state.pos.z)!;
-      if (collideWalls(car, ground) > 0) hits.push(Math.round(at.s));
+      const at = ground.locate(car.state.pos.x, car.state.pos.z)!, hit = collideWalls(car, ground);
+      if (hit > 0) hits.push(Math.round(at.s));
+      if (touch.update(hit, 1 / 2000)) deleted.push(Math.round(at.s));
       let ds = at.s - last;
       if (ds < -ground.length / 2) ds += ground.length; else if (ds > ground.length / 2) ds -= ground.length;
       gone += ds; last = at.s;
-      if (car.forwardSpeed < slow) { slow = car.forwardSpeed; slowAt = at.s; }
+      const load = car.state.wheels.reduce((a, w) => a + w.load, 0) / (params.mass * GRAVITY);
+      if (t > 1 && load < light) { light = load; lightAt = at.s; }
     }
-    console.log(`street lap ${t.toFixed(1)} s, slowest ${(slow * 3.6).toFixed(0)} km/h at ${slowAt.toFixed(0)} m, wall hits at ${[...new Set(hits.map((s) => Math.round(s / 10) * 10))].join(', ') || 'none'}`);
-    expect(gone).toBeGreaterThanOrEqual(ground.length);
-    expect(hits).toEqual([]);
-    expect(t).toBeLessThan(110); // real qualifying laps here are about 70 s; this driver holds back 25 %
+    return { t, gone, hits, deleted, light, lightAt };
+  }
+
+  it('can be lapped without touching a barrier, with the car pressed to the road all the way', { timeout: 120000 }, () => {
+    const r = lap(0.75);
+    console.log(`street lap ${r.t.toFixed(1)} s, lightest ${(r.light * 100).toFixed(0)} % of the car's weight at ${r.lightAt.toFixed(0)} m`);
+    expect(r.gone).toBeGreaterThanOrEqual(ground.length);
+    expect(r.hits).toEqual([]);
+    expect(r.t).toBeLessThan(110); // real qualifying laps here are about 70 s; this driver holds back 25 %
+    expect(r.light, 'share of the weight on the tyres').toBeGreaterThan(0.3); // the hill once threw the car clear of the road
+  });
+
+  it('deletes a lap that leans on the barriers instead of braking', { timeout: 120000 }, () => {
+    expect(lap(1.6).deleted.length).toBeGreaterThan(0);
   });
 });

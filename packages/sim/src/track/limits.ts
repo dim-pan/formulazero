@@ -64,6 +64,31 @@ export function planTimes(speed: ArrayLike<number>, step: number): (from: number
   };
 }
 
+/** Sideways speed a barrier may take off the car in one touch before the lap is deleted, m/s: a light brush is fine,
+ * leaning on it through a corner is not (estimate). */
+export const BARRIER_FREE = 1;
+/** Contacts closer together than this are one touch, s (estimate). */
+export const BARRIER_GAP_S = 0.5;
+
+/** Adds up one touch of the barrier; fed the impact speed from collideWalls once per physics step. */
+export class BarrierTouch {
+  private sum = 0;
+  private clear = Infinity;
+  private told = false;
+
+  /** True once per touch, when it has helped the car more than BARRIER_FREE. */
+  update(impact: number, dt: number): boolean {
+    if (impact <= 0) { this.clear += dt; return false; }
+    if (this.clear > BARRIER_GAP_S) { this.sum = 0; this.told = false; }
+    this.clear = 0;
+    this.sum += impact;
+    if (this.told || this.sum <= BARRIER_FREE) return false;
+    return (this.told = true);
+  }
+
+  reset() { this.sum = 0; this.clear = Infinity; this.told = false; }
+}
+
 export interface LimitsEvents {
   /** The car just left the track: its lap distance then, m (time trial deletes the lap at once). */
   left?: number;

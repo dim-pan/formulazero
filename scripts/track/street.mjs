@@ -147,16 +147,40 @@ const bridge = (s0, s1) => { // straight line between two points: the scan shows
   for (let i = a; i <= b; i++) raw[i] = raw[a - 1] + ((raw[b + 1] - raw[a - 1]) * (i - a + 1)) / (b - a + 2);
 };
 bridge(tun0 - 22, tun1 + 45);
-// Smooth, and flatten most in tight bends, where a slope twists the road under the car.
+// Settle the road between three pulls: the scan, crests that unload the car at speed, and slopes that twist the road in bends.
+const FAR_OFF = 1.2, UNLOAD = 0.2, TWIST = 0.017; // m, share of the car's weight, m under a car: worth equal effort (estimates)
 let h = smooth(raw, 6);
 {
-  const w = Float64Array.from({ length: N }, (_, i) => { let r = Infinity; for (let k = -6; k <= 6; k++) r = Math.min(r, Math.abs(R[(i + k + N) % N])); return 60 + clamp(40 / r - 1, 0, 3) * 1500; });
-  const h0 = h.slice();
-  for (let it = 0; it < 6000; it++) for (let i = 0; i < N; i++) {
-    const a = (i - 1 + N) % N, b = (i + 1) % N;
-    h[i] = (h0[i] + w[a] * h[a] + w[i] * h[b]) / (1 + w[a] + w[i]);
+  const tight = Float64Array.from({ length: N }, (_, i) => { let r = Infinity; for (let k = -3; k <= 3; k++) r = Math.min(r, Math.abs(R[(i + k + N) % N])); return r; });
+  const v2 = tight.map((r) => Math.min(16 * r, 75 ** 2)); // rough racing speed squared: bends, then braking and pulling away
+  for (let i = 0; i < 2 * N; i++) v2[(i + 1) % N] = Math.min(v2[(i + 1) % N], v2[i % N] + 2 * 9 * step);
+  for (let i = 2 * N; i > 0; i--) v2[(i - 1) % N] = Math.min(v2[(i - 1) % N], v2[i % N] + 2 * 35 * step);
+  const h0 = h.slice(), at = (i) => (i + N) % N, K = 2;
+  const cr = v2.map((v) => v / 9.81 / (K * step) ** 2 / UNLOAD), tw = tight.map((r) => (3.6 * 1.6) / r / (2 * step) / TWIST);
+  const wc = new Float64Array(N).fill(1), wt = new Float64Array(N).fill(1);
+  const bend = (y, i) => cr[i] * (y[at(i + K)] - 2 * y[i] + y[at(i - K)]), lean = (y, i) => tw[i] * (y[at(i + 1)] - y[at(i - 1)]);
+  const mul = (y) => {
+    const o = y.map((v) => v / FAR_OFF ** 2);
+    for (let i = 0; i < N; i++) {
+      const c = wc[i] * cr[i] * bend(y, i), t = wt[i] * tw[i] * lean(y, i);
+      o[at(i + K)] += c; o[i] -= 2 * c; o[at(i - K)] += c; o[at(i + 1)] += t; o[at(i - 1)] -= t;
+    }
+    return o;
+  };
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < N; i++) s += a[i] * b[i]; return s; };
+  for (let round = 0; round < 12; round++) { // each round pulls harder where a limit is still passed
+    const b = h0.map((v) => v / FAR_OFF ** 2), r = mul(h).map((v, i) => b[i] - v); let p = r.slice(), rr = dot(r, r);
+    for (let it = 0; it < 6000 && rr > 1e-10; it++) {
+      const q = mul(p), al = rr / dot(p, q);
+      for (let i = 0; i < N; i++) { h[i] += al * p[i]; r[i] -= al * q[i]; }
+      const next = dot(r, r), be = next / rr; rr = next; for (let i = 0; i < N; i++) p[i] = r[i] + be * p[i];
+    }
+    for (let i = 0; i < N; i++) { wc[i] = clamp(wc[i] * Math.abs(bend(h, i)), 1, 400); wt[i] = clamp(wt[i] * Math.abs(lean(h, i)), 1, 400); }
   }
-  h = smooth(h, 5);
+  h = smooth(h, 3);
+  const worst = (f) => { let m = 0, k = 0; for (let i = 0; i < N; i++) if (Math.abs(f(i)) > Math.abs(m)) { m = f(i); k = i; } return [m, Math.round(k * step)]; };
+  const [u, ua] = worst((i) => bend(h, i) * UNLOAD), [d, da] = worst((i) => h[i] - h0[i]);
+  console.log(`road heights: load change ${u.toFixed(2)} g at ${ua} m, off the scan ${d.toFixed(1)} m at ${da} m`);
 }
 const base = h[0];
 // Quays are flat: marquees and stands in the scan's ground would stand there as mounds.

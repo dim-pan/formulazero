@@ -256,6 +256,7 @@ Built on 2026-12-27 by `scripts/track/street.mjs`. Opens at `?map=port-azur&mode
 
 - **Lap:** OSM relation 148194, 3287.8 m after easing the mapped kinks by up to 1.6 m (published 3337 m).
 - **Heights, building heights, trees:** IGN LiDAR HD ground and height-above-ground models, 1 m. **Photo:** IGN BD ORTHO, 0.25 m. Licence Ouverte 2.0.
+- **Road heights:** the scan, eased by up to about 2 m so crests do not lift the car off the road and bends do not twist it (`street.mjs`).
 - **Buildings:** OSM footprints; fronts are AI-generated textures (fal.ai), not the real facades.
 - **Estimates:** road and barrier widths, kerbs, pits, stands, tunnel section, grid, clock times and the minimum lap time.
 - **Not confirmed yet:** that the IGN licence covers the data inside Monaco.
