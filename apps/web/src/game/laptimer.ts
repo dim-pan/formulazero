@@ -2,7 +2,7 @@
 
 export type SectorStatus = 'none' | 'personal' | 'session' | 'slower';
 
-export type InvalidWhy = 'rewind' | 'limits';
+export type InvalidWhy = 'rewind' | 'limits' | 'barrier';
 
 export interface BestLap {
   time: number;
@@ -27,9 +27,10 @@ export class LapTimer {
   bestSectors: (number | null)[] = [null, null, null]; // all-time, per sector
   lastCompleted = -Infinity; // sim time of the last finished lap, for the HUD flash
   lapsDone = 0; // finished laps ever; sim time restarts at 0 on reset, so this is what detects a new lap
-  valid = true; // false after a rewind or track limits: the lap still counts but cannot set a best
+  valid = true; // false after a rewind, track limits or a barrier hit: the lap still counts but cannot set a best
   why: InvalidWhy | null = null;
-  nextInvalid = false; // a cut just before the line also deletes the lap it launched
+  nextInvalid = false; // a cut or barrier hit just before the line also deletes the lap it launched
+  nextWhy: InvalidWhy = 'limits';
   trace: number[] = [];
   prevS: number | null = null;
   prevT = 0;
@@ -89,7 +90,7 @@ export class LapTimer {
       this.sectorStatus = ['none', 'none', 'none'];
       this.trace = [];
       this.valid = !this.nextInvalid;
-      this.why = this.nextInvalid ? 'limits' : null;
+      this.why = this.nextInvalid ? this.nextWhy : null;
       this.nextInvalid = false;
     }
 
@@ -126,22 +127,22 @@ export class LapTimer {
     if (!this.allTimeBest || time < this.allTimeBest.time) this.allTimeBest = lap;
   }
 
-  /** Mark the current lap invalid; a rewind wins over track limits as the reason shown. */
+  /** Mark the current lap invalid; a rewind wins as the reason shown. */
   invalidate(why: InvalidWhy = 'rewind') {
     if (this.lap === 0) return;
     if (this.valid || why === 'rewind') this.why = why;
     this.valid = false;
   }
 
-  /** Deleted for track limits. A rewound lap is not: rewinding is for practising a corner at its normal speed. */
+  /** Deleted for track limits or a barrier hit. A rewound lap is not: rewinding is for practising a corner at its normal speed. */
   get deletedByLimits(): boolean {
-    return this.lap > 0 && !this.valid && this.why === 'limits';
+    return this.lap > 0 && !this.valid && (this.why === 'limits' || this.why === 'barrier');
   }
 
   /** Capture the in-lap state for rewind; bests are deliberately left out. */
   snapshot() {
-    const { lap, lapStart, sector, sectorStart, sectorTimes, sectorStatus, trace, prevS, prevT, nextInvalid } = this;
-    return structuredClone({ lap, lapStart, sector, sectorStart, sectorTimes, sectorStatus, trace, prevS, prevT, nextInvalid });
+    const { lap, lapStart, sector, sectorStart, sectorTimes, sectorStatus, trace, prevS, prevT, nextInvalid, nextWhy } = this;
+    return structuredClone({ lap, lapStart, sector, sectorStart, sectorTimes, sectorStatus, trace, prevS, prevT, nextInvalid, nextWhy });
   }
 
   restore(snap: ReturnType<LapTimer['snapshot']>) {

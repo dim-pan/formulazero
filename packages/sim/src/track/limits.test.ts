@@ -7,7 +7,7 @@ import type { SurfaceName } from '../surface';
 import { terrainFromBin, type TrackData } from './data';
 import { TrackGround } from './ground';
 import { sideOf } from './grid';
-import { LIMITS_MIN_OFF_S, TYRE_HALF_FRONT, TYRE_HALF_REAR, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type LimitsEvents } from './limits';
+import { BARRIER_FREE, BARRIER_GAP_S, BarrierTouch, LIMITS_MIN_OFF_S, TYRE_HALF_FRONT, TYRE_HALF_REAR, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type LimitsEvents } from './limits';
 
 const DT = 1 / 240;
 const ON: SurfaceName[] = ['tarmac', 'kerb', 'tarmac', 'kerb'];
@@ -23,6 +23,42 @@ function drive(l: TrackLimits, surfaces: SurfaceName[], seconds: number, speed: 
   }
   return events;
 }
+
+describe('barrier touch', () => {
+  it('forgives light brushes, however many, as long as they are apart', () => {
+    const b = new BarrierTouch();
+    for (let k = 0; k < 5; k++) {
+      expect(b.update(BARRIER_FREE * 0.8, DT)).toBe(false);
+      for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) expect(b.update(0, DT)).toBe(false);
+    }
+  });
+
+  it('counts a hard hit, and a long scrape made of small ones, once each', () => {
+    const b = new BarrierTouch();
+    expect(b.update(BARRIER_FREE * 3, DT)).toBe(true);
+    expect(b.update(BARRIER_FREE * 3, DT)).toBe(false); // the same touch
+    for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) b.update(0, DT);
+    let told = 0;
+    for (let k = 0; k < 40; k++) told += +b.update(BARRIER_FREE * 0.1, DT);
+    expect(told).toBe(1);
+  });
+
+  it('a reset forgets the touch in progress', () => {
+    const b = new BarrierTouch();
+    b.update(BARRIER_FREE * 0.8, DT);
+    b.reset();
+    expect(b.update(BARRIER_FREE * 0.8, DT)).toBe(false);
+  });
+
+  it('a scrape that goes on after a reset (a new lap) counts again', () => {
+    const b = new BarrierTouch();
+    const scrape = () => { let told = 0; for (let k = 0; k < 40; k++) told += +b.update(BARRIER_FREE * 0.1, DT); return told; };
+    expect(scrape()).toBe(1);
+    expect(scrape()).toBe(0); // the same touch
+    b.reset();
+    expect(scrape()).toBe(1);
+  });
+});
 
 describe('track limits', () => {
   it('on track reports nothing', () => {

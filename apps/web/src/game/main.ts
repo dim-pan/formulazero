@@ -91,7 +91,7 @@ import { esc } from './html';
 import { openSignIn } from './signin';
 import { connectScreen } from './connect';
 import { collideCars } from '@fz/sim/contact';
-import { LIMITS_CUT_MS, LIMITS_NEXT_LAP_M, LIMITS_WARNINGS, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type LimitsEvents } from '@fz/sim/track/limits';
+import { LIMITS_CUT_MS, LIMITS_NEXT_LAP_M, LIMITS_WARNINGS, BarrierTouch, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type LimitsEvents } from '@fz/sim/track/limits';
 
 const PHYSICS_HZ = 2000;
 const DT = 1 / PHYSICS_HZ;
@@ -407,6 +407,8 @@ function offerWheelSetup() {
 }
 // Track limits: all four wheels past the white line. Time trial deletes the lap; races count strikes toward time penalties.
 const limits = new TrackLimits((from, to) => planS?.(from, to) ?? 0);
+// Leaning on a barrier is quicker than braking, so in time trial it deletes the lap.
+const barrier = new BarrierTouch();
 if (controls.touch) controls.touch.onSteerMode = (mode) => trackEvent('touch_steer_mode', { mode, from: 'game' });
 const crashHint = new CrashHint(banners, (a) => controls.press(a));
 // Time trial: open public races under the session panel, and a note when a driver waits alone.
@@ -779,6 +781,7 @@ const reset = () => {
   shaper.reset();
   timer?.reset();
   limits.reset();
+  barrier.reset();
   ghostRec.reset();
   if (track) recorder.start({ format: 1, simVersion: SIM_VERSION, track: mapId, start: startBefore(mapId), aero: aeroMode, params: structuredClone(params), shaping: structuredClone(shaper.p) });
   runTuned = false;
@@ -1028,6 +1031,7 @@ function rewind() {
     if (wasLap && !mp) banners.show({ id: 'lap', tone: 'warn', title: 'Lap invalidated', detail: 'Rewind used', ms: 3000 });
   }
   limits.reset();
+  barrier.reset();
   shaper.reset();
 }
 
@@ -1049,6 +1053,7 @@ function recover() {
   s.wheels.forEach((w, i) => { w.tempSurface = Math.min(T, old.wheels[i].tempSurface); w.tempBulk = Math.min(T, old.wheels[i].tempBulk); });
   prev = structuredClone(s);
   const cut = !!mp?.chargesCuts && limits.isCut(loc.s);
+  barrier.reset();
   if (limits.reset()) limitsBanner(mp?.limitsStand(cut) ?? 0, cut); // a reset mid-cut keeps the strike
   audio.cutSurfaces();
   spray.clear();
@@ -1207,7 +1212,8 @@ function tick(now: number) {
     const cmd = auto ?? shaper.update(input.raw, car.forwardSpeed, DT, car);
     if (auto) { shiftUp ||= auto.shiftUp; shiftDown ||= auto.shiftDown; }
     car.step(DT, { ...cmd, boost: input.boost, aeroMode, shiftUp, shiftDown, aeroZone: zone.aero, deploy: zone.deploy, superclipKw: zone.clip });
-    if (track) collideWalls(car, track.ground);
+    const hit = track ? collideWalls(car, track.ground) : 0;
+    if (!pilot && !trailer && !mp && barrier.update(hit, DT)) deleteLap('barrier', lapHere());
     if (track && !pilot && !trailer) onLimits(limits.update(tyresOff(car.state, params, track.ground), Math.hypot(car.state.vel.x, car.state.vel.z), DT, lapHere));
     if (others?.length) {
       collideCars(car, others);
@@ -1263,6 +1269,7 @@ function tick(now: number) {
     if (loc) timer.update(loc.s, t);
     if (loc && timer.lap >= 1 && !timer.lapsDone && !trailerMode) noteProgress(loc.s / timer.length, timer.current(t) ?? 0);
     if (timer.lap !== lapBefore) countPlay();
+    if (timer.lap !== lapBefore && !mp) barrier.reset(); // still leaning over the line counts against the new lap too
     if (timer.lap !== lapBefore) car.newLap(); // per-lap harvest allowance resets at the line
     if (timer.lapsDone > lapsHandled) {
       if (!trailerMode) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests
@@ -1324,19 +1331,23 @@ function tick(now: number) {
 
 const lapHere = () => (track ? track.ground.locate(car.state.pos.x, car.state.pos.z)?.s ?? 0 : 0);
 
-function onLimits(e: LimitsEvents) {
-  if (e.left !== undefined && timer && !mp) {
-    // Physics runs ahead of the timer within a frame: a wrap since the last frame means this lap has not started yet.
-    const crossing = timer.prevS !== null && e.left < timer.prevS - timer.length / 2;
-    const wasValid = !crossing && timer.valid && timer.lap > 0;
-    if (!crossing) timer.invalidate('limits');
-    const next = (crossing || e.left > timer.length - LIMITS_NEXT_LAP_M) && !timer.nextInvalid;
-    if (next) timer.nextInvalid = true;
-    if (wasValid || next) {
-      banners.show({ id: 'lap', tone: 'bad', title: 'Track limits', detail: wasValid && next ? 'Lap deleted, and the next one' : next ? 'Next lap deleted' : 'Lap deleted', ms: 3500 });
-      trackEvent('track_limits', { mode: 'time_trial', lap: timer.lap, s: Math.round(e.left), next });
-    }
+/** Time trial: delete the lap for leaving the track or hitting a barrier at lap distance s. */
+function deleteLap(why: 'limits' | 'barrier', s: number) {
+  if (!timer) return;
+  // Physics runs ahead of the timer within a frame: a wrap since the last frame means this lap has not started yet.
+  const crossing = timer.prevS !== null && s < timer.prevS - timer.length / 2;
+  const wasValid = !crossing && timer.valid && timer.lap > 0;
+  if (!crossing) timer.invalidate(why);
+  const next = (crossing || s > timer.length - LIMITS_NEXT_LAP_M) && !timer.nextInvalid;
+  if (next) { timer.nextInvalid = true; timer.nextWhy = why; }
+  if (wasValid || next) {
+    banners.show({ id: 'lap', tone: 'bad', title: why === 'barrier' ? 'Barrier hit' : 'Track limits', detail: wasValid && next ? 'Lap deleted, and the next one' : next ? 'Next lap deleted' : 'Lap deleted', ms: 3500 });
+    trackEvent(why === 'barrier' ? 'barrier_hit' : 'track_limits', { mode: 'time_trial', lap: timer.lap, s: Math.round(s), next });
   }
+}
+
+function onLimits(e: LimitsEvents) {
+  if (e.left !== undefined && !mp) deleteLap('limits', e.left);
   if (!mp) return;
   if (e.breach) mp.limitsBreach();
   const cut = !!e.end?.cut && mp.chargesCuts;
@@ -1381,7 +1392,7 @@ function onLapFinished(time: number, valid: boolean, sectors: number[], ghost: G
   // Guests aren't on the daily board: the lap still posts to time trial and the server says why (the status shows it).
   if (online.daily && online.anonymous && valid) trackEvent('daily_lap_guest', { day: online.daily, lap_ms: ms });
   if (!online.beats(ms, controls.device)) return;
-  if (!valid) return board.setStatus(`Lap not posted: ${timer?.lastLapWhy === 'limits' ? 'track limits' : 'rewind used'}`);
+  if (!valid) return board.setStatus(`Lap not posted: ${timer?.lastLapWhy === 'limits' ? 'track limits' : timer?.lastLapWhy === 'barrier' ? 'barrier hit' : 'rewind used'}`);
   if (!canPost()) return board.setStatus('Lap not posted: car setup changed (reset to stock)');
   if (recorder.overflow) return board.setStatus('Lap not posted: stint too long, press R');
   // Sectors are rounded on their own; the last one absorbs the rounding so they add up to the lap.

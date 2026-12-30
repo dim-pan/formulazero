@@ -7,6 +7,7 @@ import { blankState, placeTag } from './multiplayer/remoteCars';
 import type { TrackGround } from '@fz/sim/track/ground';
 import type { GhostPlayer } from './ghostTrace';
 import { BrakeCompare } from './ghostInputs';
+import { settleGhost } from './ghostGround';
 import { GhostMarks } from './ghostMarks';
 import { GhostReadout } from './ghostReadout';
 
@@ -33,7 +34,7 @@ export class GhostCar {
   /** Its inputs are out, not the map: the player's choice, kept in this browser. */
   private details = (() => { try { return localStorage.getItem(DETAILS_KEY) !== '0'; } catch { return true; } })();
 
-  constructor(private scene: THREE.Scene, private params: CarParams, hud: HTMLElement, ground?: TrackGround, private onDetails: (shown: boolean) => void = () => {}) {
+  constructor(private scene: THREE.Scene, private params: CarParams, hud: HTMLElement, private ground?: TrackGround, private onDetails: (shown: boolean) => void = () => {}) {
     this.marks = ground ? new GhostMarks(scene, ground) : null;
     const tags = document.createElement('div');
     tags.className = 'mp-tags';
@@ -112,8 +113,9 @@ export class GhostCar {
     const st = this.state;
     const dt = Math.max(0, Math.min(0.1, lapT! - st.time));
     st.time = lapT!;
-    st.pos = pose.pos;
-    st.rot = pose.rot;
+    const on = this.ground ? settleGhost(pose.pos, pose.rot, this.ground, this.params) : pose;
+    st.pos = on.pos;
+    st.rot = on.rot;
     st.vel = pose.vel;
     st.steer = pose.steer;
     // Wings, brake glow and rear light from the recorded inputs; laps without them stay in corner mode.

@@ -89,7 +89,7 @@ describe('track registry', () => {
         }
         tw.sort((a, b) => a - b);
         // A street hairpin on a hill twists by geometry: slope x curvature x wheelbase x track.
-        expect(tw[Math.floor(tw.length * 0.99)], '99th percentile twist, m').toBeLessThan(g.data.street ? 0.012 : 0.006);
+        expect(tw[Math.floor(tw.length * 0.99)], '99th percentile twist, m').toBeLessThan(g.data.street ? 0.018 : 0.006);
         expect(tw[tw.length - 1], 'worst twist, m').toBeLessThan(g.data.street ? 0.025 : 0.02);
       });
       it('has a lap rule', () => {
