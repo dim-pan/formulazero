@@ -91,7 +91,7 @@ import { esc } from './html';
 import { openSignIn } from './signin';
 import { connectScreen } from './connect';
 import { collideCars } from '@fz/sim/contact';
-import { LIMITS_CUT_MS, LIMITS_NEXT_LAP_M, LIMITS_WARNINGS, BarrierTouch, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type LimitsEvents } from '@fz/sim/track/limits';
+import { LIMITS_CUT_MS, LIMITS_NEXT_LAP_M, LIMITS_WARNINGS, PUSHED_S, BarrierTouch, TrackLimits, limitsPenaltyMs, planTimes, tyresOff, type BarrierEvent, type LimitsEvents } from '@fz/sim/track/limits';
 
 const PHYSICS_HZ = 2000;
 const DT = 1 / PHYSICS_HZ;
@@ -407,8 +407,10 @@ function offerWheelSetup() {
 }
 // Track limits: all four wheels past the white line. Time trial deletes the lap; races count strikes toward time penalties.
 const limits = new TrackLimits((from, to) => planS?.(from, to) ?? 0);
-// Leaning on a barrier is quicker than braking, so in time trial it deletes the lap.
+// Leaning on a barrier is quicker than braking: time trial deletes the lap, races count a strike.
 const barrier = new BarrierTouch();
+let barrierStrike = false; // a race strike is pending for the barrier touch in progress
+let carHitAt = -Infinity; // sim time of the last touch with another car
 if (controls.touch) controls.touch.onSteerMode = (mode) => trackEvent('touch_steer_mode', { mode, from: 'game' });
 const crashHint = new CrashHint(banners, (a) => controls.press(a));
 // Time trial: open public races under the session panel, and a note when a driver waits alone.
@@ -1053,7 +1055,7 @@ function recover() {
   s.wheels.forEach((w, i) => { w.tempSurface = Math.min(T, old.wheels[i].tempSurface); w.tempBulk = Math.min(T, old.wheels[i].tempBulk); });
   prev = structuredClone(s);
   const cut = !!mp?.chargesCuts && limits.isCut(loc.s);
-  barrier.reset();
+  onBarrier(barrier.reset());
   if (limits.reset()) limitsBanner(mp?.limitsStand(cut) ?? 0, cut); // a reset mid-cut keeps the strike
   audio.cutSurfaces();
   spray.clear();
@@ -1213,10 +1215,13 @@ function tick(now: number) {
     if (auto) { shiftUp ||= auto.shiftUp; shiftDown ||= auto.shiftDown; }
     car.step(DT, { ...cmd, boost: input.boost, aeroMode, shiftUp, shiftDown, aeroZone: zone.aero, deploy: zone.deploy, superclipKw: zone.clip });
     const hit = track ? collideWalls(car, track.ground) : 0;
-    if (!pilot && !trailer && !mp && barrier.update(hit, DT)) deleteLap('barrier', lapHere());
-    if (track && !pilot && !trailer) onLimits(limits.update(tyresOff(car.state, params, track.ground), Math.hypot(car.state.vel.x, car.state.vel.z), DT, lapHere));
+    if (track && !pilot && !trailer) {
+      const speed = Math.hypot(car.state.vel.x, car.state.vel.z);
+      onBarrier(barrier.update(hit, speed, DT));
+      onLimits(limits.update(tyresOff(car.state, params, track.ground), speed, DT, lapHere));
+    }
     if (others?.length) {
-      collideCars(car, others);
+      if (collideCars(car, others) > 0) carHitAt = car.state.time;
       for (const o of others) { o.pos.x += o.vel.x * DT; o.pos.y += o.vel.y * DT; o.pos.z += o.vel.z * DT; }
     }
     shiftUp = shiftDown = false;
@@ -1345,6 +1350,17 @@ function deleteLap(why: 'limits' | 'barrier', s: number) {
   }
 }
 
+/** A barrier hit: time trial deletes the lap at once; a race strikes it unless another car pushed us or it was a crash. */
+function onBarrier(e: BarrierEvent) {
+  if (!e) return;
+  if (!mp) { if (e === 'leaned') deleteLap('barrier', lapHere()); return; }
+  const since = car.state.time - carHitAt; // below 0: the clock restarted since
+  if (e === 'leaned') { barrierStrike = (since < 0 || since > PUSHED_S) && mp.limitsBreach(); return; }
+  if (!barrierStrike) return;
+  barrierStrike = false;
+  if (e === 'kept') limitsBanner(mp.limitsStand(), false, 'Barrier hit'); else mp.limitsCancel();
+}
+
 function onLimits(e: LimitsEvents) {
   if (e.left !== undefined && !mp) deleteLap('limits', e.left);
   if (!mp) return;
@@ -1354,7 +1370,7 @@ function onLimits(e: LimitsEvents) {
 }
 
 /** Race strike n (0: none) stood: warnings, the final warning, then the time penalty; a cut is charged at once. */
-function limitsBanner(n: number, cut = false) {
+function limitsBanner(n: number, cut = false, title: 'Track limits' | 'Barrier hit' = 'Track limits') {
   if (!n) return;
   if (cut) {
     banners.show({ id: 'limits', tone: 'bad', title: `+${LIMITS_CUT_MS / 1000} s time penalty`, detail: 'Corner cut', ms: 4500 });
@@ -1362,10 +1378,10 @@ function limitsBanner(n: number, cut = false) {
     return;
   }
   const pen = limitsPenaltyMs(n) / 1000;
-  banners.show(n < LIMITS_WARNINGS ? { id: 'limits', tone: 'warn', title: 'Track limits', detail: `Warning ${n} of ${LIMITS_WARNINGS}`, ms: 3500 }
-    : n === LIMITS_WARNINGS ? { id: 'limits', tone: 'warn', title: 'Track limits', detail: 'Final warning, next one is a time penalty', ms: 4500 }
-    : { id: 'limits', tone: 'bad', title: `+${pen} s time penalty`, detail: `Track limits, ${n} strikes`, ms: 4500 });
-  trackEvent('track_limits', { mode: 'race', strikes: n });
+  banners.show(n < LIMITS_WARNINGS ? { id: 'limits', tone: 'warn', title, detail: `Warning ${n} of ${LIMITS_WARNINGS}`, ms: 3500 }
+    : n === LIMITS_WARNINGS ? { id: 'limits', tone: 'warn', title, detail: 'Final warning, next one is a time penalty', ms: 4500 }
+    : { id: 'limits', tone: 'bad', title: `+${pen} s time penalty`, detail: `${title}, ${n} strikes`, ms: 4500 });
+  trackEvent(title === 'Barrier hit' ? 'barrier_hit' : 'track_limits', { mode: 'race', strikes: n });
 }
 
 /** Posts a valid, stock-setup personal best to the online leaderboard. */

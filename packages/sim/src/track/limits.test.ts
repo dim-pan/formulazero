@@ -28,26 +28,44 @@ describe('barrier touch', () => {
   it('forgives light brushes, however many, as long as they are apart', () => {
     const b = new BarrierTouch();
     for (let k = 0; k < 5; k++) {
-      expect(b.update(BARRIER_FREE * 0.8, DT)).toBe(false);
-      for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) expect(b.update(0, DT)).toBe(false);
+      expect(b.update(BARRIER_FREE * 0.8, 50, DT)).toBeNull();
+      for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) expect(b.update(0, 50, DT)).toBeNull();
     }
   });
 
   it('counts a hard hit, and a long scrape made of small ones, once each', () => {
     const b = new BarrierTouch();
-    expect(b.update(BARRIER_FREE * 3, DT)).toBe(true);
-    expect(b.update(BARRIER_FREE * 3, DT)).toBe(false); // the same touch
-    for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) b.update(0, DT);
+    expect(b.update(BARRIER_FREE * 3, 50, DT)).toBe('leaned');
+    expect(b.update(BARRIER_FREE * 3, 50, DT)).toBeNull(); // the same touch
+    for (let t = 0; t < BARRIER_GAP_S * 1.5; t += DT) b.update(0, 50, DT);
     let told = 0;
-    for (let k = 0; k < 40; k++) told += +b.update(BARRIER_FREE * 0.1, DT);
+    for (let k = 0; k < 40; k++) told += +(b.update(BARRIER_FREE * 0.1, 50, DT) === 'leaned');
     expect(told).toBe(1);
   });
 
   it('a reset forgets the touch in progress', () => {
     const b = new BarrierTouch();
-    b.update(BARRIER_FREE * 0.8, DT);
-    b.reset();
-    expect(b.update(BARRIER_FREE * 0.8, DT)).toBe(false);
+    b.update(BARRIER_FREE * 0.8, 50, DT);
+    expect(b.reset()).toBeNull();
+    expect(b.update(BARRIER_FREE * 0.8, 50, DT)).toBeNull();
+  });
+
+  it('tells a lean that kept its speed from a crash, once the touch is over', () => {
+    const run = (after: number) => {
+      const b = new BarrierTouch(), seen: string[] = [];
+      b.update(0, 50, DT);
+      for (const hit of [BARRIER_FREE * 3, ...new Array(Math.ceil((BARRIER_GAP_S * 3) / DT)).fill(0)]) {
+        const e = b.update(hit, after, DT);
+        if (e) seen.push(e);
+      }
+      return seen;
+    };
+    expect(run(40)).toEqual(['leaned', 'kept']);
+    expect(run(15)).toEqual(['leaned', 'lost']);
+    const b = new BarrierTouch();
+    b.update(0, 50, DT);
+    b.update(BARRIER_FREE * 3, 10, DT);
+    expect(b.reset(), 'respawned out of the crash').toBe('lost');
   });
 });
 

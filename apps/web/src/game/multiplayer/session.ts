@@ -160,12 +160,13 @@ export class MpSession {
 
   private ownStanding() { return this.client.race?.standings.find((x) => x.slot === this.client.you); }
 
-  /** Off the track long enough: the strike goes to the server now (a cut at the finish still counts). */
-  limitsBreach(): void {
-    if (this.lim.pending || !this.canStrike()) return;
+  /** Off the track long enough, or leaning on a barrier: the strike goes to the server now (a cut at the finish still counts). */
+  limitsBreach(): boolean {
+    if (this.lim.pending || !this.canStrike()) return false;
     this.lim.base = this.ownStanding()?.strikes ?? 0;
     this.lim.pending = true;
     this.client.act({ type: 'limits' });
+    return true;
   }
 
   /** The server charges corner cuts. */

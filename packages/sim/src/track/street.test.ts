@@ -5,7 +5,7 @@ import { car2026 } from '../params';
 import { terrainFromBin, type TrackData } from './data';
 import { barrierLines } from './barrierLine';
 import { TrackGround } from './ground';
-import { BarrierTouch } from './limits';
+import { BarrierTouch, LIMITS_WARNINGS } from './limits';
 import { RaceDriver } from './raceDriver';
 import { racingLine } from './racingLine';
 import { collideWalls } from './walls';
@@ -50,20 +50,21 @@ describe('street circuit', () => {
     const driver = new RaceDriver(ground, racingLine(data, params, ref), params, { pace });
     const p = ground.poseAt(0);
     car.reset({ x: p.x, y: p.y, z: p.z }, p.heading, driver.target(0) * 0.8);
-    const hits: number[] = [], deleted: number[] = [];
+    const hits: number[] = [], deleted: number[] = [], kept: number[] = [];
     let last = 0, gone = 0, t = 0, light = Infinity, lightAt = 0;
     for (; t < 200 && gone < ground.length; t += 1 / 2000) {
       car.step(1 / 2000, { ...idleControls(), ...driver.drive(car) });
       const at = ground.locate(car.state.pos.x, car.state.pos.z)!, hit = collideWalls(car, ground);
       if (hit > 0) hits.push(Math.round(at.s));
-      if (touch.update(hit, 1 / 2000)) deleted.push(Math.round(at.s));
+      const e = touch.update(hit, Math.hypot(car.state.vel.x, car.state.vel.z), 1 / 2000);
+      if (e === 'leaned') deleted.push(Math.round(at.s)); else if (e === 'kept') kept.push(Math.round(at.s));
       let ds = at.s - last;
       if (ds < -ground.length / 2) ds += ground.length; else if (ds > ground.length / 2) ds -= ground.length;
       gone += ds; last = at.s;
       const load = car.state.wheels.reduce((a, w) => a + w.load, 0) / (params.mass * GRAVITY);
       if (t > 1 && load < light) { light = load; lightAt = at.s; }
     }
-    return { t, gone, hits, deleted, light, lightAt };
+    return { t, gone, hits, deleted, kept, light, lightAt };
   }
 
   it('can be lapped without touching a barrier, with the car pressed to the road all the way', { timeout: 120000 }, () => {
@@ -75,7 +76,9 @@ describe('street circuit', () => {
     expect(r.light, 'share of the weight on the tyres').toBeGreaterThan(0.3); // the hill once threw the car clear of the road
   });
 
-  it('deletes a lap that leans on the barriers instead of braking', { timeout: 120000 }, () => {
-    expect(lap(1.6).deleted.length).toBeGreaterThan(0);
+  it('deletes a lap that leans on the barriers instead of braking, and counts it in a race', { timeout: 120000 }, () => {
+    const r = lap(1.6);
+    expect(r.deleted.length).toBeGreaterThan(0);
+    expect(r.kept.length, 'leans that kept their speed').toBeGreaterThan(LIMITS_WARNINGS - 1);
   });
 });
