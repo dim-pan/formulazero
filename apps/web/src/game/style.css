@@ -821,9 +821,10 @@ html.winter { --home-bg: url('/home/winter-background-blur.webp'); }
 .home-view.on { display: grid; height: 100%; min-height: 0; animation: home-in 0.25s ease; }
 @keyframes home-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .home-view[data-view='tracks'].on, .home-view[data-view='board'].on { display: flex; flex-direction: column; gap: 6px; }
-/* Home: Time trial (wide) and the daily challenge on top; career and multiplayer below. */
-.home-modes { grid-template-columns: 1fr 0.75fr 1.25fr; grid-template-rows: var(--row1) var(--row2); gap: 6px; } /* daily challenge ~42% wide, career a third */
-.home-trial, .home-wide { grid-column: span 2; }
+/* Home: Time trial, a race against the computer and the daily challenge on top; career and multiplayer below. */
+.home-modes { grid-template-columns: repeat(12, 1fr); grid-template-rows: var(--row1) var(--row2); gap: 6px; }
+.home-modes > * { grid-column: span 4; }
+.home-modes > .home-wide { grid-column: span 8; }
 .home-tile { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
   gap: 10px; padding: 20px 22px 22px; text-align: left; font: 600 14px var(--font); color: var(--text); background: #0b0f14; border: 0; border-radius: 0; }
 .home-img { position: absolute; inset: 0; z-index: -2; background: center / cover no-repeat; transform: scale(1.02); transition: transform 0.6s ease, filter 0.3s; }
@@ -1077,8 +1078,10 @@ button.home-tile:focus-visible { outline: none; }
   .home-views { flex: 1; min-height: 0; height: auto; }
   .home-view.on { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
   .home-tab { flex: 1; padding: 9px 8px; font-size: 13px; }
-  .home-modes { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(min-content, 1.4fr) minmax(min-content, 1fr) minmax(min-content, 1fr); }
-  .home-trial, .home-wide { grid-column: 1 / -1; }
+  .home-modes { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(min-content, 1.4fr) repeat(3, minmax(min-content, 1fr)); }
+  .home-modes > * { grid-column: auto; }
+  .home-modes > :is(.home-trial, .home-race-tile, .home-wide) { grid-column: 1 / -1; }
+  .home-race-tile { min-height: 180px; }
   .home-trial { min-height: 230px; }
   .home-tile.soon { min-height: 140px; padding: 14px 16px 16px; }
   .home-wide { min-height: 230px; }
@@ -1862,3 +1865,76 @@ body.is-touch.board-open .banners { display: none; }
 
 /* The patch.gg build: no pop-ups, motion sensors or phone pages inside its frame. */
 .on-patch .share-menu a, .on-patch .steer-switch, .on-patch .home-steer, .on-patch .home-note-pad, .on-patch .pl-pad { display: none; }
+
+/* A race against the computer (bots/): its setup page, and the place badge on track. */
+.home-view[data-view='race'].on { display: flex; flex-direction: column; gap: 6px; }
+.home-race-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.home-race-opts .home-pill { padding: 10px 18px; font-size: 15px; background: rgba(255, 255, 255, 0.06); }
+.home-race-opts .home-pill.on { background: var(--accent); }
+.home-mp-cards .home-race-says { min-height: 2.6em; }
+.home-view[data-view='race'] .home-cta { align-self: stretch; padding: 16px; font-size: 20px; text-align: center; }
+.bot-badge { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 14px; padding: 6px 14px; pointer-events: none;
+  font-weight: 700; font-variant-numeric: tabular-nums; }
+.bot-badge > b { font-size: 26px; line-height: 1; }
+.bot-badge em { font-size: 14px; font-style: normal; color: var(--dim); }
+.bot-badge span { display: inline-flex; align-items: center; gap: 6px; min-width: 58px; font-size: 15px; }
+.bot-badge span:first-child { justify-content: flex-end; }
+.bot-badge i { width: 8px; height: 8px; border-radius: 50%; }
+.bot-badge, .tow-meter { background: rgba(10, 14, 20, 0.88); backdrop-filter: none; -webkit-backdrop-filter: none; } /* a blur over the moving view costs frames */
+#hud:has(.bot-badge) .brand { display: none; } /* the badge has its place */
+#hud:has(.race-lights:not(.hidden)) .bot-badge { visibility: hidden; } /* the lights hang there */
+body.is-touch .bot-badge { top: 64px; }
+@media (max-width: 640px) {
+  .home-view[data-view='race'] .home-mp-cards { grid-template-columns: 1fr; flex: none; }
+  .home-view[data-view='race'] .home-card { gap: 10px; padding: 14px; }
+  .home-view[data-view='race'] .home-mp-tracks { display: grid; grid-template-columns: 1fr 1fr; }
+  .home-view[data-view='race'] .home-mp-track { padding: 9px 10px; font-size: 13px; text-align: left; }
+  .home-race-opts .home-pill { padding: 9px 14px; }
+}
+/* Slipstream in a race against the computer: the meter under the place badge, wind past the edges of the view, and what rivals are up to. */
+.tow-meter { position: absolute; left: 50%; top: 64px; transform: translate(-50%, -6px); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 6px 14px; pointer-events: none;
+  font-weight: 700; font-size: 13px; letter-spacing: 0.06em; white-space: nowrap; opacity: 0; transition: opacity 0.2s, transform 0.2s; }
+.tow-meter.on { opacity: 1; transform: translate(-50%, 0); }
+.tow-meter i { width: 90px; height: 6px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.tow-meter u { display: block; height: 100%; background: #5fd4ff; transform-origin: left; transform: scaleX(var(--tow, 0)); }
+.tow-meter b { min-width: 74px; text-align: right; font-size: 17px; letter-spacing: 0; font-variant-numeric: tabular-nums; color: #5fd4ff; }
+.race-note { position: absolute; left: 50%; top: 106px; transform: translateX(-50%); z-index: 6; pointer-events: none; font-weight: 700; font-size: 15px; white-space: nowrap; color: #ffd23f;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); opacity: 0; transition: opacity 0.2s; }
+.race-note.on { opacity: 1; }
+/* Q keeps the player in the slipstream: the meter says which key while it can, and turns solid while it does. */
+.tow-meter em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; letter-spacing: 0; }
+.tow-meter em:empty { display: none; }
+.tow-meter s { text-decoration: none; }
+.tow-meter kbd { padding: 2px 7px; font: 700 12px var(--font); color: #05070a; background: #5fd4ff; }
+.tow-meter.held { color: #05070a; background: #5fd4ff; }
+.tow-meter.held b { color: inherit; }
+.tow-meter.held i { background: rgba(5, 7, 10, 0.25); }
+.tow-meter.held u { background: #05070a; }
+.tow-meter.held kbd { color: #5fd4ff; background: #05070a; }
+body.is-touch .tow-meter.can, body.is-touch .tow-meter.held { pointer-events: auto; padding: 11px 16px; }
+body:has(.tow-meter.on, .race-note.on) .banners { top: 138px; }
+body.is-touch .tow-meter { top: 112px; }
+body.is-touch .race-note { top: 150px; }
+body.is-touch:has(.tow-meter.on, .race-note.on) .banners { top: 178px; }
+.tow-wind { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s; }
+.tow-wind.on { visibility: visible; transition: opacity 0.25s; }
+.tow-wind:not(.on) i { animation-play-state: paused; }
+.tow-wind i { position: absolute; left: 50%; top: 45%; width: 26vmax; height: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, rgba(190, 235, 255, 0.55), transparent);
+  animation: tow-wind 0.42s linear infinite; }
+.tow-wind i:nth-child(1) { --a: 8deg; } .tow-wind i:nth-child(2) { --a: 28deg; animation-delay: -0.13s; } .tow-wind i:nth-child(3) { --a: -14deg; animation-delay: -0.29s; }
+.tow-wind i:nth-child(4) { --a: -34deg; animation-delay: -0.07s; } .tow-wind i:nth-child(5) { --a: 172deg; animation-delay: -0.21s; } .tow-wind i:nth-child(6) { --a: 152deg; animation-delay: -0.36s; }
+.tow-wind i:nth-child(7) { --a: 194deg; animation-delay: -0.1s; } .tow-wind i:nth-child(8) { --a: 214deg; animation-delay: -0.25s; } .tow-wind i:nth-child(9) { --a: 44deg; animation-delay: -0.33s; }
+.tow-wind i:nth-child(10) { --a: 136deg; animation-delay: -0.17s; }
+@keyframes tow-wind { from { transform: rotate(var(--a)) translateX(24vmax) scaleX(0.4); } to { transform: rotate(var(--a)) translateX(62vmax) scaleX(1.3); } }
+@media (prefers-reduced-motion: reduce) { .tow-wind { display: none; } }
+/* Batteries in a race against the computer: in the standings, and over the rivals' cars. Blue: being spent on an attack; red: spent. */
+.charge { --k: #6fe06a; position: relative; flex: none; overflow: hidden; background: rgba(255, 255, 255, 0.2); }
+.charge::after { content: ''; position: absolute; inset: 0; background: var(--k); transform-origin: left; transform: scaleX(var(--c, 0)); }
+.charge.low { --k: #ff5a4d; }
+.charge.boost { --k: #4db8ff; }
+.race-board .charge { width: 26px; height: 9px; align-self: center; }
+.mp-tag.charge { position: absolute; width: 22px; height: 3px; padding: 0; border: 1px solid rgba(5, 7, 10, 0.6); border-radius: 1px; background: rgba(5, 7, 10, 0.5); opacity: 0.8; } /* small: it should not draw the eye off the road */
+.race-board .mood { width: 14px; height: 14px; flex: none; align-self: center; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%); }
+.race-board .mood.attack { color: #ff5a4d; }
+.race-board .mood.defend { color: #ffd23f; clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); }
+.race-board .mood.tow { color: #5fd4ff; clip-path: polygon(0 10%, 100% 10%, 100% 28%, 0 28%, 0 41%, 75% 41%, 75% 59%, 0 59%, 0 72%, 50% 72%, 50% 90%, 0 90%); }

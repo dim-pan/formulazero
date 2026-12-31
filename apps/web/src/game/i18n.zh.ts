@@ -27,6 +27,17 @@ const EXACT: Record<string, string> = {
   'Race your friends · live rooms': '和朋友比赛 · 实时房间', 'Quick play': '快速比赛',
   '← Back': '← 返回', 'Back': '返回', 'Time trial · choose a track': '计时赛 · 选择赛道', 'Circuit': '赛道', 'Drive': '出发',
 
+  // Home and game: a race against the computer
+  '2 or 4 computer rivals': '2 或 4 名电脑对手', 'Set up race': '设置比赛', 'Race the computer': '与电脑比赛', 'Laps': '圈数', 'Rivals': '对手',
+  '2 rivals': '2 名对手', '4 rivals': '4 名对手', 'Difficulty': '难度', 'Easy': '简单', 'Hard': '困难',
+  'Relaxed pace. They wait if you fall behind.': '节奏轻松。你落后时他们会等你。', 'Right with you all race. If you crash, they ease off.': '全程与你缠斗。你撞车时他们会放慢。',
+  'Fast and pushy. They defend hard and forgive little.': '又快又凶，防守强硬，很少手下留情。',
+  'HOLDING': '保持尾流中', 'Hold': '保持', 'Take over': '接管', 'Steer to take over': '转向即可接管', 'Tap to hold': '点按保持', 'Hold the slipstream': '保持尾流',
+  'Stay in the slipstream down a straight, and go past on the throttle (races against the computer): you do the pedals and the turns': '在直道上保持在前车尾流中，踩住油门即可超越（与电脑比赛时）：油门、刹车和弯道由你控制',
+  'No slipstream to hold': '没有可保持的尾流', 'Get close behind a rival first': '先贴近前方对手', 'Slipstream lost': '尾流已丢失', 'You are past': '你已超越', 'Turn ahead': '前方弯道', 'Only on straights': '仅限直道', 'You steer through the turns yourself': '弯道需要你自己转向', 'Take over the steering': '请接管转向',
+  'SLIPSTREAM': '尾流', 'DEFENDING': '防守中', 'ATTACKING': '进攻中', 'LEADER': '领先', 'SPIN': '打转',
+  'You win!': '你赢了！', 'Change race': '更换比赛',
+
   // Home: multiplayer
   'Race anyone, on any track. Jumps into the busiest open race, or opens one others can join.': '和任何人在任意赛道比赛。自动加入最热闹的公开比赛，或者开一场让别人加入。',
   'Open races': '公开比赛', 'Create a race': '创建比赛', 'Track': '赛道', 'Car contact': '车辆碰撞', 'Car contact on': '车辆碰撞已开启', 'No contact': '无碰撞',
@@ -245,6 +256,11 @@ const pos = (n: string) => `第 ${n} 名`;
 
 /** Text with numbers or names in it; functions get the captured parts already translated. */
 export const ZH_PATTERNS: [RegExp, string | ((...g: string[]) => string)][] = [
+  [/^You finished P(\d+)$/, '你获得第 $1 名'],
+  [/^(\w+) has spun$/, '$1 失控打转'],
+  [/^(\w+) is in your slipstream$/, '$1 在你的尾流中'],
+  [/^(\w+) is going for the pass$/, '$1 正在尝试超越你'],
+  [/^(\w+) is defending the inside$/, '$1 正在防守内线'],
   [/^This track does not work yet\. (.+)$/, '该赛道还不能使用。$1'],
   [/^([\d,]+) plays?$/, '$1 次游玩'],
   [/^(\d+) corners$/, '$1 个弯'],

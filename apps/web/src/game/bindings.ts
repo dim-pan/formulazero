@@ -23,7 +23,7 @@ export const BIND_LABEL: Record<BindId, string> = {
   throttle: 'Throttle', brake: 'Brake · reverse', steerLeft: 'Steer left', steerRight: 'Steer right',
   reset: 'Restart', rewind: 'Rewind 3 s', pause: 'Pause',
   shiftUp: 'Shift up', shiftDown: 'Shift down',
-  boost: 'Overtake boost', aero: 'Aero mode',
+  boost: 'Overtake boost', aero: 'Aero mode', slipstream: 'Hold the slipstream',
   camera: 'Next camera', lookBack: 'Look back', lookLeft: 'Look left', lookRight: 'Look right',
   board: 'Leaderboard', tuning: 'Settings', telemetry: 'Download telemetry', mute: 'Mute', hud: 'Hide / show HUD', help: 'Controls',
 };
@@ -32,7 +32,7 @@ export const BIND_GROUPS: { title: string; ids: BindId[] }[] = [
   { title: 'Drive', ids: ['throttle', 'brake', 'steerLeft', 'steerRight'] },
   { title: 'Session', ids: ['reset', 'rewind', 'pause'] },
   { title: 'Gears', ids: ['shiftUp', 'shiftDown'] },
-  { title: 'Energy & aero', ids: ['boost', 'aero'] },
+  { title: 'Energy & aero', ids: ['boost', 'aero', 'slipstream'] },
   { title: 'Camera', ids: ['camera', 'lookBack', 'lookLeft', 'lookRight'] },
   { title: 'Other', ids: ['board', 'tuning', 'telemetry', 'mute', 'hud', 'help'] },
 ];
@@ -40,13 +40,13 @@ export const BIND_IDS: BindId[] = BIND_GROUPS.flatMap((g) => g.ids);
 const DRIVE: ReadonlySet<BindId> = new Set<DriveBind>(['throttle', 'brake', 'steerLeft', 'steerRight', 'boost', 'lookBack', 'lookLeft', 'lookRight']);
 export const isAction = (id: BindId): id is Action => !DRIVE.has(id);
 
-// Keyboard layout follows the official 2026 game's defaults: Space/Shift gears, M overtake (E too: reachable while holding W),
+// Keyboard layout follows the official 2026 game's defaults: Space/Shift gears, M overtake (E too: reachable while holding W), Q holds the slipstream,
 // F straight mode, X rewind, Esc pause, C camera, End/Delete/Page Down to look around (B also looks back).
 export const DEFAULT_KEYS: KeyMap = {
   throttle: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], steerLeft: ['KeyA', 'ArrowLeft'], steerRight: ['KeyD', 'ArrowRight'],
   reset: ['KeyR'], rewind: ['KeyX'], pause: ['Escape'],
   shiftUp: ['Space'], shiftDown: ['ShiftLeft', 'ShiftRight'],
-  boost: ['KeyM', 'KeyE'], aero: ['KeyF'],
+  boost: ['KeyM', 'KeyE'], aero: ['KeyF'], slipstream: ['KeyQ'],
   camera: ['KeyC'], lookBack: ['KeyB', 'End'], lookLeft: ['Delete'], lookRight: ['PageDown'],
   board: ['KeyL'], tuning: ['KeyG'], telemetry: ['KeyT'], mute: ['KeyN'], hud: ['KeyU'], help: ['KeyH'],
 };
@@ -56,7 +56,7 @@ export const DEFAULT_PAD: PadMap = {
   throttle: 7, brake: 6, steerLeft: null, steerRight: null,
   reset: 9, rewind: 8, pause: null,
   shiftUp: 5, shiftDown: 4,
-  boost: 0, aero: 2,
+  boost: 0, aero: 2, slipstream: 1,
   camera: 3, lookBack: 11, lookLeft: null, lookRight: null,
   board: null, tuning: null, telemetry: null, mute: null, hud: null, help: null,
 };

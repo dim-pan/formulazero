@@ -34,10 +34,13 @@ import { openSignIn } from './signin';
 import { storedAccount } from './storedAccount';
 import { COMMUNITY_VIEW, communityTab } from './homeCommunity';
 import { PATCH_LOGO, linkText, patchLogin, patchLogout, patchToken } from './patchLink';
+import { BOT_LAPS, loadBotRace, saveBotRace, type BotRaceConfig } from './bots/config';
+import { LEVELS, RIVAL_COUNTS, type Level } from '@fz/sim/race/levels';
 
 export type HomeChoice =
   | { mode: 'trial'; track: string }
   | { mode: 'daily'; track: string; day: string }
+  | { mode: 'race'; track: string; race: BotRaceConfig }
   | { mode: 'multiplayer'; track: string; room: string; created: boolean; contact: boolean; lobby?: HomeRoom;
       /** A public room (listed, no host). `online`: picked by Play online or from the public list. */
       public?: boolean; online?: boolean };
@@ -53,6 +56,7 @@ export let homeVisit: HomeVisit | null = null;
 /** What a link must name, per mode, to go straight in without the home screen. */
 const SKIP_NEEDS: Record<string, (q: URLSearchParams) => boolean> = {
   trial: (q) => activeTrack(q.get('map')) !== null,
+  race: (q) => activeTrack(q.get('map')) !== null,
   daily: (q) => { const c = dailyChallenge(q.get('day') ?? ''); return !!c && c.day === today() && activeTrack(q.get('map'))?.id === c.track; },
 };
 
@@ -111,8 +115,14 @@ const outline = (id: string): Promise<Outline | null> =>
   fetch(`${import.meta.env.BASE_URL}track/${id}/outline.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 const SAVED_PLAYER = '<small>Played before on another device? <button type="button" class="board-link" data-act="signin-existing">Sign in to your saved player</button></small>';
-type View = 'modes' | 'tracks' | 'mp' | 'room' | 'daily' | 'board' | 'profile' | 'settings';
-const TAB_OF: Record<View, string> = { modes: 'home', tracks: 'home', mp: 'home', room: 'home', daily: 'home', board: 'board', profile: 'profile', settings: 'settings' };
+type View = 'modes' | 'tracks' | 'race' | 'mp' | 'room' | 'daily' | 'board' | 'profile' | 'settings';
+const TAB_OF: Record<View, string> = { modes: 'home', tracks: 'home', race: 'home', mp: 'home', room: 'home', daily: 'home', board: 'board', profile: 'profile', settings: 'settings' };
+/** Rivals' difficulty, as the race page puts it. */
+const LEVEL_SAYS: Record<Level, [name: string, about: string]> = {
+  easy: ['Easy', 'Relaxed pace. They wait if you fall behind.'],
+  medium: ['Medium', 'Right with you all race. If you crash, they ease off.'],
+  hard: ['Hard', 'Fast and pushy. They defend hard and forgive little.'],
+};
 /** The leaderboard's driver-rating board (beside the tracks' lap boards). */
 const RANKINGS = 'rankings';
 /** Top three on the rankings: a gold crown, then silver and bronze medals (`big` for the driver card). */
@@ -168,6 +178,10 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
             <div class="home-tile-head"><b>Time trial</b><span>Set laps &middot; climb the global leaderboard</span></div>
             <span class="home-chip">Choose track</span>
           </button>
+          <button class="home-tile home-race-tile" data-act="race" style="--tile:${TILE_COLOR.race}">${img('race')}
+            <div class="home-tile-head"><b>Race<i class="home-new">New</i></b><span>2 or 4 computer rivals</span></div>
+            <span class="home-chip">Set up race</span>
+          </button>
           ${daily ? `<button class="home-tile home-daily" data-act="daily" style="--tile:${TILE_COLOR.daily}">${img('daily-challenge')}
             <div class="home-tile-head"><b>Daily challenge<i class="home-new">New</i></b><span>${dailyName} &middot; ${daily.time}</span></div>
             <span class="home-chip">Ends in <i class="home-daily-ends">${endsIn(daily.day)}</i></span>
@@ -186,6 +200,26 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
               <div class="home-tile-head"><b>Community</b><span class="home-len">Tracks made by players</span><i class="home-new">New</i></div><span class="home-chip">Browse</span></button>
             ${ACTIVE_TRACKS.map(trackCard).join('')}</div>
           ${COMMUNITY_VIEW}
+        </section>
+        <section class="home-view home-mp" data-view="race">
+          <div class="home-bar"><button class="home-back" data-act="back">&larr; Back</button><span>Race the computer</span></div>
+          <div class="home-mp-cards">
+            <div class="home-card">
+              <h3>Track</h3>
+              <div class="home-mp-tracks" role="radiogroup" aria-label="Track">${ACTIVE_TRACKS.map((t) =>
+                `<button class="home-mp-track" role="radio" data-mp-track="${t.id}">${FLAGS[t.country]}${t.name}</button>`).join('')}</div>
+              <h3>Laps</h3>
+              <div class="home-race-opts" role="radiogroup" aria-label="Laps">${BOT_LAPS.map((n) => `<button type="button" class="home-pill" role="radio" data-race-laps="${n}">${n}</button>`).join('')}</div>
+            </div>
+            <div class="home-card">
+              <h3>Rivals</h3>
+              <div class="home-race-opts" role="radiogroup" aria-label="Rivals">${RIVAL_COUNTS.map((n) => `<button type="button" class="home-pill" role="radio" data-race-rivals="${n}">${n} rivals</button>`).join('')}</div>
+              <h3>Difficulty</h3>
+              <div class="home-race-opts" role="radiogroup" aria-label="Difficulty">${LEVELS.map((l) => `<button type="button" class="home-pill" role="radio" data-race-level="${l}">${LEVEL_SAYS[l][0]}</button>`).join('')}</div>
+              <p class="home-race-says"></p>
+              <button class="home-cta" data-act="race-start">Start race</button>
+            </div>
+          </div>
         </section>
         <section class="home-view home-mp" data-view="mp">
           <div class="home-bar"><button class="home-back" data-act="back">&larr; Back</button><span>Multiplayer</span></div>
@@ -312,7 +346,7 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
       else if (v === 'board') fill();
       if (focus) {
         const first = v === 'tracks' ? el.querySelector<HTMLElement>(`.home-track[data-track="${initialTrack}"]`)
-          : v === 'mp' ? el.querySelector<HTMLElement>('.home-mp-track.on') : null;
+          : v === 'mp' || v === 'race' ? el.querySelector<HTMLElement>(`[data-view=${v}] .home-mp-track.on`) : null;
         (first ?? focusables()[0])?.focus();
       }
     };
@@ -1007,6 +1041,18 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
       }
     };
     markMpTrack();
+    // A race against the computer: how many rivals, how good and how long (the track is picked as for multiplayer).
+    let race = loadBotRace();
+    const markRace = () => {
+      const { raceRivals, raceLevel, raceLaps } = { raceRivals: String(race.rivals), raceLevel: race.level, raceLaps: String(race.laps) };
+      for (const b of el.querySelectorAll<HTMLElement>('.home-race-opts .home-pill')) {
+        const on = b.dataset.raceRivals === raceRivals || b.dataset.raceLevel === raceLevel || b.dataset.raceLaps === raceLaps;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+      }
+      el.querySelector('.home-race-says')!.textContent = LEVEL_SAYS[race.level][1];
+    };
+    markRace();
     const mpError = el.querySelector<HTMLElement>('.home-error')!, codeInput = el.querySelector<HTMLInputElement>('input[name=code]')!;
     codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); mpError.textContent = ''; });
     el.querySelector('.home-join')!.addEventListener('submit', (e) => {
@@ -1097,6 +1143,16 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
         return el.querySelector<HTMLElement>(`.home-pill[data-tracks=${from}]`)?.focus();
       }
       if (act === 'back') { sound.select(); trackEvent('home_back', { from: view }); return show('modes'); }
+      if (act === 'race') { sound.select(); modeClicked('race', true); return show('race'); }
+      if (act === 'race-start') { trackEvent('home_race_start', { track: mpTrack, ...race }); return go({ mode: 'race', track: mpTrack, race }); }
+      const set = t.closest<HTMLElement>('.home-race-opts .home-pill')?.dataset;
+      if (set) {
+        sound.select();
+        race = { rivals: RIVAL_COUNTS.find((n) => String(n) === set.raceRivals) ?? race.rivals, level: LEVELS.find((l) => l === set.raceLevel) ?? race.level,
+          laps: BOT_LAPS.find((n) => String(n) === set.raceLaps) ?? race.laps };
+        saveBotRace(race);
+        return markRace();
+      }
       if (act === 'mp') { sound.select(); modeClicked('multiplayer', true); show('mp'); return void readRooms(); }
       if (act === 'daily' && daily) { sound.select(); modeClicked('daily', true); return show('daily'); }
       if (act === 'daily-start' && daily && today() !== daily.day) return newDay();
@@ -1147,7 +1203,7 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
         sound.select();
         mpTrack = mpPick;
         visit.trackClicks++;
-        trackEvent('home_track_clicked', { mode: 'multiplayer', track: mpPick });
+        trackEvent('home_track_clicked', { mode: view === 'race' ? 'race' : 'multiplayer', track: mpPick });
         return markMpTrack();
       }
       const id = t.closest<HTMLElement>('.home-track')?.dataset.track;
@@ -1293,6 +1349,7 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
     // menu first and no entry animation, so it reads as the same screen. Phones get the laptop note first, as for any race.
     if (invited) el.classList.add('still');
     else if (new URLSearchParams(location.search).get('home') === 'mp') { show('mp', false); void readRooms(); } // an announcement's Multiplayer button
+    else if (new URLSearchParams(location.search).get('home') === 'race') show('race', false); // back from a race against the computer
     else if (new URLSearchParams(location.search).get('home') === 'daily' && daily) show('daily', false); // back from a challenge, or from a sign-in
     else if (new URLSearchParams(location.search).get('home') === 'community') { show('tracks', false); pickTracks('community'); } // back from a player's track
     else show('modes', false);

@@ -6,6 +6,8 @@ import { car2026 } from '@fz/sim/params';
 import { v3 } from '@fz/sim/math';
 import { CameraRig } from './camera';
 import { createCarMesh } from './carMesh';
+import { botRaceFrom, botRaceTo } from './bots/config';
+import type { BotSession } from './bots/session';
 import { LIVERIES, liveryForSlot, slotColor } from './car/liveries';
 import { ICONS } from './icons';
 import { Controls } from './controls';
@@ -163,7 +165,10 @@ if (homeFirst) {
   if (choice.mode === 'multiplayer') { mpFromMenu = { created: choice.created, contact: choice.contact, online: !!choice.online }; homeRoom = choice.lobby ?? null; }
   const u = new URL(location.href);
   u.searchParams.set('map', choice.track);
-  if (choice.mode === 'trial') { u.searchParams.set('mode', 'trial'); u.searchParams.delete('room'); } else if (choice.mode === 'daily') {
+  if (choice.mode === 'trial') { u.searchParams.set('mode', 'trial'); u.searchParams.delete('room'); } else if (choice.mode === 'race') {
+    botRaceTo(u.searchParams, choice.race);
+    u.searchParams.delete('room');
+  } else if (choice.mode === 'daily') {
     u.searchParams.set('mode', 'daily');
     u.searchParams.set('day', choice.day);
     u.searchParams.delete('room');
@@ -215,6 +220,9 @@ if (requestedMap && requestedMap !== 'pad' && requestedMap !== mapParam(mapId) &
 const roomParam = new URLSearchParams(location.search).get('room')?.toUpperCase() ?? null;
 const roomLink = MULTIPLAYER && roomParam && ROOM_CODE_RE.test(roomParam) ? roomParam : null;
 if (roomLink) document.querySelector('#loader .ld-sub')!.textContent = 'MULTIPLAYER';
+// ?mode=race: against the computer, on this track (bots/).
+const botRace = roomLink || mapId === 'pad' || trailerMode ? null : botRaceFrom(new URLSearchParams(location.search));
+if (botRace) document.querySelector('#loader .ld-sub')!.textContent = 'RACE';
 // The room opens at once, over the loading screen: players gather and invite while the game loads behind.
 // While it is in the menu the game stays silent; the race start closes the menu and turns the sound on.
 // Made before the room can open or close it, which may happen while the track is still loading.
@@ -544,7 +552,9 @@ const ghostRec = new GhostRecorder();
 const ghostCar = board ? new GhostCar(world.scene, params, document.getElementById('hud')!, track?.ground, (shown) => trackEvent('ghost_details', { shown })) : null;
 let online: Online | null = null;
 let onlineReady: Promise<Online | null> = Promise.resolve(null);
-let mp: MpSession | null = null;
+let mp: MpSession | BotSession | null = null;
+let bots: BotSession | null = null; // `mp` too, when the race is against the computer
+let heldLast: number | null = null; // where the slipstream hold steered last, rad
 /** Engine sound while revving on the grid: idle and a limiter-ish ceiling (by ear), and the rpm it has reached. */
 const GRID_IDLE_RPM = 4000, GRID_MAX_RPM = 11_500;
 let gridRpm = GRID_IDLE_RPM;
@@ -780,7 +790,7 @@ const reset = () => {
   car.reset(v3(sp.x, 0, sp.z), sp.heading);
   audio.cutSurfaces();
   spray.clear();
-  shaper.reset();
+  shaper.reset(); heldLast = null;
   timer?.reset();
   limits.reset();
   barrier.reset();
@@ -875,7 +885,7 @@ timeCtl.domElement.after(lineCtl.domElement); // under Time of day, at the top
 hud.onLineHint = () => setLine(!lineOpts.show);
 hud.onWheelSetup = openWheelSetup;
 // The HUD's FormulaZero button: back to the home screen. Races ask first, then leave the room as the Leave button does.
-const homeHref = () => { const u = new URL(location.href); u.search = u.hash = ''; if (mapId !== 'pad' && !community()) u.searchParams.set('map', mapId); u.searchParams.set('home', dailyCh ? 'daily' : community() ? 'community' : ''); return u.toString(); };
+const homeHref = () => { const u = new URL(location.href); u.search = u.hash = ''; if (mapId !== 'pad' && !community()) u.searchParams.set('map', mapId); u.searchParams.set('home', dailyCh ? 'daily' : botRace ? 'race' : community() ? 'community' : ''); return u.toString(); };
 const leaveConfirm = new LeaveConfirm(() => {
   trackExit('home_leave_confirmed', { phase: mp?.phase ?? null });
   lobby?.tracker.left('home');
@@ -889,7 +899,7 @@ hud.onHome = () => {
   if (lobby) { trackEvent('home_clicked', { mode: 'multiplayer', lap: timer?.lap ?? null }); leaveConfirm.show(); return; }
   if (goingHome) return;
   goingHome = true;
-  trackExit('home_clicked', { mode: dailyCh ? 'daily' : 'trial', lap: timer?.lap ?? null, lap_posting: !!lapPosting });
+  trackExit('home_clicked', { mode: dailyCh ? 'daily' : botRace ? 'race' : 'trial', lap: timer?.lap ?? null, lap_posting: !!lapPosting });
   if (dailyCh) trackExit('daily_leave', { day: dailyCh.day, laps: timer?.lap ?? null, best_ms: online?.best ?? null });
   const go = () => { location.href = homeHref(); };
   if (!lapPosting) return go();
@@ -1034,19 +1044,20 @@ function rewind() {
   }
   limits.reset();
   barrier.reset();
-  shaper.reset();
+  shaper.reset(); heldLast = null;
 }
 
 /** Race recovery speed, m/s: slow enough for any corner. */
 const RECOVER_SPEED = 60 / 3.6;
-// Races: back on the track centreline nearest the car (or its last spot on the lap), facing the lap, at low speed.
+// Races: back on the track centreline nearest the car (or its last spot on the lap), facing the lap, at low speed. Against the
+// computer: where the accident happened, never further on.
 function recover() {
   if (!track) return rewind();
-  const g = track.ground, old = car.state;
-  let loc = g.locate(old.pos.x, old.pos.z);
+  const g = track.ground, old = car.state, from = bots?.back();
+  let loc = from ? g.locate(from.x, from.z) : g.locate(old.pos.x, old.pos.z);
   for (let i = snaps.length - 1; !loc && i >= 0; i--) loc = g.locate(snaps[i].car.pos.x, snaps[i].car.pos.z);
   if (!loc) return rewind();
-  const p = g.poseAt(loc.s);
+  const p = from ?? g.poseAt(loc.s);
   car.reset(v3(p.x, 0, p.z), p.heading, RECOVER_SPEED);
   const s = car.state;
   Object.assign(s, { time: old.time, soc: old.soc, lapRecharge: old.lapRecharge, lapDistance: old.lapDistance });
@@ -1059,7 +1070,7 @@ function recover() {
   if (limits.reset()) limitsBanner(mp?.limitsStand(cut) ?? 0, cut); // a reset mid-cut keeps the strike
   audio.cutSurfaces();
   spray.clear();
-  shaper.reset();
+  shaper.reset(); heldLast = null;
 }
 
 // Cosine between the car's nose and the lap direction here (1: right way, -1: backwards), and whether it sits on grass or gravel.
@@ -1104,7 +1115,7 @@ function frameErrorContext(e: unknown): Record<string, unknown> {
     Object.assign(out, {
       s_m: loc ? Math.round(loc.s) : null, pct: loc && track ? Math.round((loc.s / track.ground.length) * 1000) / 10 : null,
       off_m: loc ? Math.round(loc.d * 10) / 10 : null, lap: timer?.lap ?? null, speed_kmh: Math.round(Math.hypot(car.state.vel.x, car.state.vel.z) * 3.6),
-      camera: rig.mode, mode: mp ? (mp.watching ? 'spectating' : 'multiplayer') : trailerMode ? 'trailer' : pilot ? 'autopilot' : 'trial',
+      camera: rig.mode, mode: bots ? 'race' : mp ? (mp.watching ? 'spectating' : 'multiplayer') : trailerMode ? 'trailer' : pilot ? 'autopilot' : 'trial',
       device: controls.device, pos_finite: Number.isFinite(car.state.pos.x + car.state.pos.y + car.state.pos.z),
     });
   } catch { /* the report must not throw */ }
@@ -1168,6 +1179,7 @@ function tick(now: number) {
     else if (a === 'rewind') { crashHint.clear(); const where = whereOnTrack(); if (mp?.phase === 'racing' && mp.racing) recover(); else rewind(); mp?.noteRespawn(); trackEvent('rewind_used', where); }
     else if (a === 'hud') { if (!trailerMode) { trackMenu?.close(); const off = document.body.classList.toggle('hud-off'); trackEvent('hud_toggled', { hidden: off }); board?.fit(); } } // trailer mode has its own U
     else if (a === 'board') { if (mobile) document.body.classList.toggle('board-open'); else board?.toggle(); trackEvent('leaderboard_toggled'); }
+    else if (a === 'slipstream') bots?.toggleHold(input.raw);
   }
   rig.lookAround = input.look;
   rig.orbitInput = input.orbit;
@@ -1188,7 +1200,7 @@ function tick(now: number) {
       const harvestLeft = params.powertrain.rechargePerLap - car.state.lapRecharge;
       zone.deploy = saving ? deployWhileSaving(plan, here.s, car.state.soc, harvestLeft, params.powertrain.esCapacity)
         : always || deployNow(plan, here.s, car.state.soc, harvestLeft, outLap);
-      zone.clip = !always && inZones(plan.clipZones, here.s, plan.length) && car.forwardSpeed * 3.6 > plan.clipKmh ? SUPERCLIP_KW : 0;
+      zone.clip = !always && !bots?.fighting && inZones(plan.clipZones, here.s, plan.length) && car.forwardSpeed * 3.6 > plan.clipKmh ? SUPERCLIP_KW : 0;
     }
   }
   frameStage.now = 'physics';
@@ -1201,6 +1213,7 @@ function tick(now: number) {
   if (controls.cursorNeeded || !mouseSteer.on) controls.releaseMouse();
   const refused = performance.now() - controls.lockRefusedAt < 2000;
   msHud.update(controls.mouseSteering, mouseSteer.on && !controls.mouseLocked && !controls.cursorNeeded && !mobile && !loading.active, refused);
+  bots?.clock(realDt, !(pausing || loading.active || mobile?.portrait)); // the lights
   acc = mp?.holdCar || pausing || loading.active || mobile?.portrait ? 0 : acc + realDt;
   let steps = 0;
   let shiftUp = input.actions.has('shiftUp');
@@ -1210,8 +1223,18 @@ function tick(now: number) {
   const others = mp?.contactCars() ?? null;
   while (acc >= DT) {
     if (acc < 2 * DT) prev = structuredClone(car.state);
+    if (bots?.takes(DT)) { // after the flag nobody is driving it
+      bots.step(DT, 0);
+      acc -= DT;
+      steps++;
+      continue;
+    }
+    const held = bots?.follow(DT, input.raw) ?? null; // the slipstream hold steers, the pedals stay the player's (bots/session.ts)
+    if (!held && heldLast !== null) shaper.adopt(heldLast, Math.max(0, car.forwardSpeed)); // theirs again, from just where it was
+    heldLast = held?.steer ?? null;
     const auto = pilot?.drive(car);
-    const cmd = auto ?? shaper.update(input.raw, car.forwardSpeed, DT, car);
+    const own = auto ?? shaper.update(input.raw, car.forwardSpeed, DT, car);
+    const cmd = held ? { ...own, steer: held.steer } : own;
     if (auto) { shiftUp ||= auto.shiftUp; shiftDown ||= auto.shiftDown; }
     car.step(DT, { ...cmd, boost: input.boost, aeroMode, shiftUp, shiftDown, aeroZone: zone.aero, deploy: zone.deploy, superclipKw: zone.clip });
     const hit = track ? collideWalls(car, track.ground) : 0;
@@ -1224,6 +1247,7 @@ function tick(now: number) {
       if (collideCars(car, others) > 0) carHitAt = car.state.time;
       for (const o of others) { o.pos.x += o.vel.x * DT; o.pos.y += o.vel.y * DT; o.pos.z += o.vel.z * DT; }
     }
+    bots?.step(DT, hit);
     shiftUp = shiftDown = false;
     telemetry.sample(car.state, DT);
     const lastSnap = snaps[snaps.length - 1];
@@ -1271,13 +1295,13 @@ function tick(now: number) {
     const t = car.state.time;
     const lapBefore = timer.lap;
     if (!pilot && !trailer) ghostRec.push(car.state, loc?.s ?? null);
-    if (loc) timer.update(loc.s, t);
+    if (loc && !bots?.repeats) timer.update(loc.s, t);
     if (loc && timer.lap >= 1 && !timer.lapsDone && !trailerMode) noteProgress(loc.s / timer.length, timer.current(t) ?? 0);
     if (timer.lap !== lapBefore) countPlay();
     if (timer.lap !== lapBefore && !mp) barrier.reset(); // still leaning over the line counts against the new lap too
     if (timer.lap !== lapBefore) car.newLap(); // per-lap harvest allowance resets at the line
     if (timer.lapsDone > lapsHandled) {
-      if (!trailerMode) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests
+      if (!trailerMode && !bots) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests, nor are races with a slipstream
       lapsHandled = timer.lapsDone;
       const lapGhost = ghostRec.cut(timer.lastCompleted - timer.lastLap!, timer.lastCompleted, timer.length,
         { track: mapId, simVersion: SIM_VERSION, lapMs: Math.round(timer.lastLap! * 1000) });
@@ -1318,7 +1342,7 @@ function tick(now: number) {
     const lane = here ? track.ground.poseAt(here.s).heading : 0;
     const wrongWay = !!here && car.forwardSpeed > 5 && Math.cos(lane) * car.state.vel.x - Math.sin(lane) * car.state.vel.z < -3;
     // Frame time for drawing others (our car is drawn at it too); physics time for stamping our state.
-    mp.update(car.state, here?.s ?? 0, timer?.lap ?? 0, rig.camera, wrongWay, now, now - acc * 1000);
+    mp.update(car.state, here?.s ?? 0, timer?.lap ?? 0, rig.camera, wrongWay, now, now - acc * 1000, acc - DT);
     if (watched) rig.update(watched, 0); // the followed car moved just now: lock the camera to where it is drawn
     minimap?.setOthers(mp.minimapCars());
   }
@@ -1548,7 +1572,7 @@ requestAnimationFrame(frame);
 const atmosphereReady = loading.track(world.atmosphere.ready, 'atmosphere');
 // Multiplayer joins while the track loads, and the loading screen waits for our grid box, so the first frame
 // already shows the car in it (never at the default spawn first).
-const joined = lobby && track ? loading.track(startMultiplayer(lobby), 'race') : Promise.resolve();
+const joined = lobby && track ? loading.track(startMultiplayer(lobby), 'race') : botRace && track ? loading.track(startBotRace(botRace), 'race') : Promise.resolve();
 Promise.all([trees, atmosphereReady, joined])
   .then(() => loading.finish(world.renderer, world.scene, rig.camera, () => world.atmosphere.render(0), () => scatter?.prime(rig.camera),
     autoGfx?.needsTest ? () => autoGfx.test() : undefined))
@@ -1579,6 +1603,28 @@ Promise.all([trees, atmosphereReady, joined])
     lineHintArmed = lineNewPlayer;
   })
   .catch((e: unknown) => console.error(e));
+
+/** Puts the rivals on the grid with the player: a race against the computer (bots/session.ts). */
+async function startBotRace(config: NonNullable<typeof botRace>): Promise<void> {
+  const ground = track!.ground;
+  const [{ BotSession }, j] = await Promise.all([import('./bots/session'), racelineOf(ground.data.id).catch(() => null)]);
+  const line = racingLine(ground.data, stockParams, j && j.offsets.length === ground.n ? j.offsets : undefined);
+  const toGrid = () => { reset(); prev = structuredClone(car.state); mp?.noteGridPlacement(); snaps.length = 0; };
+  mp = bots = new BotSession({
+    config, scene: world.scene, hud: document.getElementById('hud')!, banners, ground, line, params: stockParams, car, toGrid,
+    tone: (kind) => audio.startTone(kind), bus: () => audio.bus, onHome: () => hud.onHome?.(), device: () => controls.device, event: trackEvent,
+  });
+  toGrid();
+  (window as unknown as { sim: Record<string, unknown> }).sim.mp = mp;
+  strategy.energy = defaultEnergy(true);
+  energyCtl.updateDisplay();
+  choosePlan();
+  void loading.track((plans.has('race') ? Promise.resolve() : requestPlan('race')).then(() => bots?.planned(plans.get('race') ?? null)), 'plan-rivals'); // the rivals use their batteries by this track's plan
+  const title = document.querySelector('.mode-title');
+  if (title) title.textContent = 'RACE';
+  document.body.classList.add('mp-mode'); // its own standings: no hot-lap board
+  hudLayout?.apply();
+}
 
 /** Joins a multiplayer room on this track (its code goes in the address bar, so the page link is the invite).
  * Resolves once we have a grid box, or after JOIN_WAIT_MS so a dead server cannot hold the loading screen forever. */
