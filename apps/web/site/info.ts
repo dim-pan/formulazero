@@ -175,7 +175,7 @@ const fairPlay: Page = {
   <h2>Multiplayer</h2>
   ${list([
     'Each player\'s game runs their own car, and the game server sanity-checks every car\'s movement.',
-    'Cutting the track in a race brings time penalties.',
+    'Cutting the track or leaning on the barriers in a race brings warnings, then time penalties. Being pushed into a barrier does not count.',
     'Only public races count for driver ratings, and quitting a race counts as finishing last.',
   ])}
 </section>

@@ -70,23 +70,49 @@ export const BARRIER_FREE = 1;
 /** Contacts closer together than this are one touch, s (estimate). */
 export const BARRIER_GAP_S = 0.5;
 
-/** Adds up one touch of the barrier; fed the impact speed from collideWalls once per physics step. */
+/** Races: a barrier hit this soon after touching another car is not the driver's fault, s (estimate). */
+export const PUSHED_S = 2;
+
+/** `leaned`: the touch has helped the car more than BARRIER_FREE. Once it is over: `kept` its speed, or `lost` over half of it (a crash). */
+export type BarrierEvent = 'leaned' | 'kept' | 'lost' | null;
+
+/** Adds up one touch of the barrier; fed the impact speed from collideWalls and the car's speed once per physics step. */
 export class BarrierTouch {
   private sum = 0;
   private clear = Infinity;
   private told = false;
+  private last = 0;
+  private entry = 0;
+  private min = 0;
 
-  /** True once per touch, when it has helped the car more than BARRIER_FREE. */
-  update(impact: number, dt: number): boolean {
-    if (impact <= 0) { this.clear += dt; return false; }
-    if (this.clear > BARRIER_GAP_S) { this.sum = 0; this.told = false; }
+  update(impact: number, speed: number, dt: number): BarrierEvent {
+    const before = this.last;
+    this.last = speed;
+    this.min = Math.min(this.min, speed);
+    if (impact <= 0) {
+      this.clear += dt;
+      return this.told && this.clear > BARRIER_GAP_S ? this.end() : null;
+    }
+    if (this.clear > BARRIER_GAP_S) { this.sum = 0; this.entry = Math.max(before, speed); this.min = speed; }
     this.clear = 0;
     this.sum += impact;
-    if (this.told || this.sum <= BARRIER_FREE) return false;
-    return (this.told = true);
+    if (this.told || this.sum <= BARRIER_FREE) return null;
+    this.told = true;
+    return 'leaned';
   }
 
-  reset() { this.sum = 0; this.clear = Infinity; this.told = false; }
+  private end(): BarrierEvent {
+    this.told = false;
+    return this.min >= this.entry * LIMITS_SLOWED ? 'kept' : 'lost';
+  }
+
+  /** Forget the touch in progress (respawn, rewind); how it ended if it had leaned. */
+  reset(): BarrierEvent {
+    const e = this.told ? this.end() : null;
+    this.sum = this.last = 0;
+    this.clear = Infinity;
+    return e;
+  }
 }
 
 export interface LimitsEvents {
