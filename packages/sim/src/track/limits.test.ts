@@ -67,6 +67,15 @@ describe('barrier touch', () => {
     b.update(BARRIER_FREE * 3, 10, DT);
     expect(b.reset(), 'respawned out of the crash').toBe('lost');
   });
+
+  it('a scrape that goes on after a reset (a new lap) counts again', () => {
+    const b = new BarrierTouch();
+    const scrape = () => { let told = 0; for (let k = 0; k < 40; k++) told += +(b.update(BARRIER_FREE * 0.1, 50, DT) === 'leaned'); return told; };
+    expect(scrape()).toBe(1);
+    expect(scrape()).toBe(0); // the same touch
+    b.reset();
+    expect(scrape()).toBe(1);
+  });
 });
 
 describe('track limits', () => {

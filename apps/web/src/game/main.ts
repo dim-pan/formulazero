@@ -1274,6 +1274,7 @@ function tick(now: number) {
     if (loc) timer.update(loc.s, t);
     if (loc && timer.lap >= 1 && !timer.lapsDone && !trailerMode) noteProgress(loc.s / timer.length, timer.current(t) ?? 0);
     if (timer.lap !== lapBefore) countPlay();
+    if (timer.lap !== lapBefore && !mp) barrier.reset(); // still leaning over the line counts against the new lap too
     if (timer.lap !== lapBefore) car.newLap(); // per-lap harvest allowance resets at the line
     if (timer.lapsDone > lapsHandled) {
       if (!trailerMode) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests
