@@ -110,6 +110,13 @@ export function decodeGhost(raw: Uint8Array): Ghost | null {
   } catch { return null; }
 }
 
+/** A lap read back from storage is whole: written by this format, with all its rows. */
+export function isGhost(x: unknown): x is Ghost {
+  const g = x as Ghost | null | undefined, h = g?.header;
+  return !!h && h.format === 1 && h.cols === COLS && h.n >= 2 && h.lapMs > 0 && g.rows instanceof Float32Array && g.rows.length === h.n * COLS
+    && (g.inputs === undefined || (g.inputs instanceof Uint8Array && g.inputs.length === h.n * CHANNELS));
+}
+
 /** Unzips a ghost file; one the server already unzipped (Content-Encoding: gzip) comes back as is. */
 export async function gunzip(gz: ArrayBuffer): Promise<Uint8Array> {
   const head = new Uint8Array(gz, 0, Math.min(2, gz.byteLength));

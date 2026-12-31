@@ -289,7 +289,10 @@ body:not(.hud-edit) .hud-block-off { display: none !important; }
 .board-ghost::after { content: ''; position: absolute; inset: -4px; } /* easier to hit */
 .board-ghost:hover { background: rgba(255, 255, 255, 0.24); }
 .board-ghost.on { background: var(--accent); color: #05070a; }
-.ghost-tag { border-left-color: rgba(255, 255, 255, 0.6); color: rgba(255, 255, 255, 0.85); }
+.mp-tag.ghost-tag { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: 10px; font-weight: 600; color: rgba(255, 255, 255, 0.9); text-shadow: 0 0 3px #05070a, 0 0 3px #05070a; }
+.ghost-tag svg { width: 18px; height: 18px; filter: drop-shadow(0 0 1px #05070a) drop-shadow(0 0 3px #05070a); }
+.ghost-tag svg path:first-of-type { fill: currentColor; } /* solid, so that it shows against fences and banners */
+.ghost-tag svg path:last-of-type { stroke: #05070a; }
 /* Takes the map's place; swapped back, only its title strip stays, on top of the map. */
 .ghost-panel { left: 0; bottom: 0; width: 230px; height: 192px; box-sizing: border-box; padding: 0 14px; display: flex; flex-direction: column; }
 .ghost-panel.off { bottom: 158px; height: 34px; }
@@ -1238,6 +1241,8 @@ button.home-tile:focus-visible { outline: none; }
 .mp-tag { position: absolute; left: 0; top: 0; padding: 3px 9px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
   color: #fff; background: rgba(10, 14, 20, 0.78); border: 0; border-left: 4px solid; will-change: transform; }
 .mp-tag.stale { color: var(--dim); }
+.minimap .mm-ghost { fill: #fff; stroke: #05070a; stroke-width: 1.2px; stroke-linejoin: round; }
+.minimap .mm-ghost circle { fill: #05070a; stroke: none; }
 .minimap .mm-name { font: 700 9px var(--font); paint-order: stroke; stroke: #05070a; stroke-width: 2.5px; }
 
 /* Races: the room and results cards, in the home screen's look (square panels, uppercase, accent bars). */
@@ -1862,3 +1867,22 @@ body.is-touch.board-open .banners { display: none; }
 
 /* The patch.gg build: no pop-ups, motion sensors or phone pages inside its frame. */
 .on-patch .share-menu a, .on-patch .steer-switch, .on-patch .home-steer, .on-patch .home-note-pad, .on-patch .pl-pad { display: none; }
+
+/* Time trial, top centre: the Compare button (compare.ts), in the wordmark's place. */
+.compare { position: absolute; z-index: 6; left: 50%; top: 10px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: auto; }
+.compare button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; margin: 0; padding: 0 14px; border: 0; color: var(--text); background: rgba(10, 14, 20, 0.86);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); font: 700 13px var(--font); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.compare button:hover { background: rgba(30, 38, 48, 0.95); }
+.compare button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.compare button[aria-pressed='true'] { color: #05070a; background: #fff; }
+.compare svg { width: 18px; height: 18px; flex: none; }
+.compare kbd { padding: 1px 5px; font: 700 11px var(--font); color: #05070a; background: var(--accent); }
+.compare kbd:empty { display: none; }
+.compare-note { padding: 2px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--text); background: rgba(10, 14, 20, 0.7); white-space: nowrap; }
+.compare-note[hidden] { display: none; }
+#hud:has(.compare) .brand { display: none; }
+body.mp-mode .compare, .hud-edit .compare { display: none; }
+/* Touch controls fill the top row: the second one, right of the touch or tilt switch. Small phones get the icon alone. */
+body.is-touch .compare { left: calc(max(14px, env(safe-area-inset-left)) + 250px); top: 58px; transform: none; align-items: flex-start; }
+body.is-touch .compare button { height: 39px; }
+@media (max-width: 760px) { body.is-touch .compare button { width: 38px; padding: 0; } body.is-touch .compare :is(button span, .compare-note) { display: none; } }

@@ -152,7 +152,7 @@ export class RemoteCars {
  * Puts a name tag over a car at `p` when it is in front of the camera and within 400 m (`minDist` m away at least);
  * returns whether it is shown. `v`: scratch vector; `label`: the element holding the name.
  */
-export function placeTag(tag: HTMLElement, p: THREE.Vector3, name: string, camera: THREE.Camera, width: number, height: number, v: THREE.Vector3, maxOpacity: number, minDist = 0): boolean {
+export function placeTag(tag: HTMLElement, p: THREE.Vector3, name: string | null, camera: THREE.Camera, width: number, height: number, v: THREE.Vector3, maxOpacity: number, minDist = 0): boolean {
   // Behind the camera a projected point flips onto the screen: only tag cars in front (camera looks down -z).
   const ahead = v.set(p.x, p.y + 1.6, p.z).applyMatrix4(camera.matrixWorldInverse).z < -0.5;
   v.set(p.x, p.y + 1.6, p.z).project(camera);
@@ -160,8 +160,10 @@ export function placeTag(tag: HTMLElement, p: THREE.Vector3, name: string, camer
   const on = ahead && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && dist < 400 && dist > minDist;
   tag.style.display = on ? '' : 'none';
   if (!on) return false;
-  if (!('noI18n' in tag.dataset)) tag.dataset.noI18n = ''; // a player's name, never translated
-  if (tag.textContent !== name) tag.textContent = name;
+  if (name !== null) { // null: the tag has its own content
+    if (!('noI18n' in tag.dataset)) tag.dataset.noI18n = ''; // a player's name, never translated
+    if (tag.textContent !== name) tag.textContent = name;
+  }
   tag.style.transform = `translate(${((v.x + 1) / 2) * width}px, ${((1 - v.y) / 2) * height}px) translate(-50%, -100%)`;
   tag.style.opacity = String(Math.max(0.35, Math.min(maxOpacity, 1.4 - dist / 300)));
   return true;
