@@ -11,7 +11,7 @@ interface HowTo { title: string; description: string; h1: string; lead: string; 
 
 const KEYS_EN: [string, string, string][] = [
   ['Throttle', 'W / ↑', 'RT'], ['Brake (hold when stopped to reverse)', 'S / ↓', 'LT'], ['Steer', 'A D / ← →', 'Left stick'],
-  ['Shift up / down', 'Space / Shift', 'RB / LB'], ['Overtake boost', 'M or E', 'A'], ['Aero mode: auto, straight, corner', 'F', 'X'],
+  ['Shift up / down', 'Space / Shift', 'RB / LB'], ['Overtake boost', 'M or E', 'A'], ['Hold the slipstream, on straights (races against the computer)', 'Q', 'B'], ['Aero mode: auto, straight, corner', 'F', 'X'],
   ['Change camera', 'C', 'Y'], ['Look back', 'B', 'R3'], ['Rewind 3 s (invalidates the lap)', 'X', 'View'], ['Restart from the grid', 'R', 'Start'],
   ['Leaderboard', 'L', ''], ['Setup panel: car, assists, energy strategy', 'G', ''], ['All controls', 'H', ''],
 ];
@@ -70,7 +70,7 @@ export const HOW_TO: Record<Lang, HowTo> = {
       '在排行榜中选择一个幽灵车，与其他车手的圈速同场竞技。',
     ],
     controlsH: '操作', cols: ['动作', '键盘', '手柄'],
-    keys: labels(['油门', '刹车（停车时按住可倒车）', '转向', '升挡 / 降挡', '超车加速', '空气动力模式：自动、直道、弯道',
+    keys: labels(['油门', '刹车（停车时按住可倒车）', '转向', '升挡 / 降挡', '超车加速', '直道上保持尾流（与电脑比赛时）', '空气动力模式：自动、直道、弯道',
       '切换视角', '向后看', '倒回 3 秒（本圈作废）', '从发车格重新开始', '排行榜', '设置面板：赛车、辅助、能量策略', '全部操作', '左摇杆']),
     controlsNote: '以上为默认按键，所有按键都可在游戏中重新设置。也支持鼠标转向、赛车方向盘和触屏操作。',
     energyH: '能量策略',
