@@ -52,9 +52,15 @@ export function energySurplus(plan: EnergyPlan, s: number, soc: number, lapHarve
   return soc + Math.min(plan.harvestAhead[i], lapHarvestLeft) - plan.deployAhead[i] - (outLap ? plan.startSoc : plan.endSoc);
 }
 
+/** J a race lap may fall behind its plan before the planned windows wait: real laps recover less than the model, and a race has no end to
+ *  make up for it, so without this the store runs flat within a few laps (estimate, from simulated laps). */
+const RACE_SLACK = 1e6;
+
 /** Deploy now: in a planned window (not before the first crossing, they belong to the previous lap) or on surplus. */
 export function deployNow(plan: EnergyPlan, s: number, soc: number, lapHarvestLeft: number, outLap: boolean): boolean {
-  return (!outLap && inZones(plan.deployZones, s, plan.length)) || energySurplus(plan, s, soc, lapHarvestLeft, outLap) > 0;
+  const surplus = energySurplus(plan, s, soc, lapHarvestLeft, outLap);
+  const repeats = plan.endSoc >= plan.startSoc; // the race plan; a qualifying lap spends everything
+  return surplus > 0 || (!outLap && inZones(plan.deployZones, s, plan.length) && (!repeats || surplus > -RACE_SLACK));
 }
 
 /** Share of the planned harvest a saving lap counts on: real laps recover less than the model (estimate, from simulated laps). */

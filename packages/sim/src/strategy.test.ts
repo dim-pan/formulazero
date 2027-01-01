@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { maxLatAccel } from './calibration/qss';
 import { car2026 } from './params';
-import { centrelinePath, deployWhileSaving, energySurplus, inZones, planEnergy, segmentTrack } from './strategy';
+import { centrelinePath, deployNow, deployWhileSaving, energySurplus, inZones, planEnergy, segmentTrack } from './strategy';
 import type { TrackData } from './track/data';
 import { startBefore } from './track/load';
 import { racingLine } from './track/racingLine';
@@ -51,6 +51,16 @@ describe('lap strategy', () => {
     expect(energySurplus(plan, 300, cap / 2, 5e6)).toBeLessThan(0);
     // Expected harvest is capped by what is left of the lap allowance.
     expect(energySurplus(plan, 300, cap / 2, 0)).toBeLessThan(energySurplus(plan, 300, cap / 2, 5e6));
+  });
+
+  it('in a race, planned windows wait once the store is far behind the plan; in qualifying they never do', () => {
+    const cap = car2026().powertrain.esCapacity, race = planEnergy(car2026(), path, 'race');
+    const planned = (p: typeof race, s: number) => -energySurplus(p, s, 0, 5e6); // J the plan has in the store there
+    const s = race.deployZones[0][0] + 50, q = plan.deployZones[0][0] + 50;
+    expect(deployNow(race, s, planned(race, s) - 0.5e6, 5e6, false)).toBe(true);
+    expect(deployNow(race, s, planned(race, s) - 1.1e6, 5e6, false)).toBe(false);
+    expect(planned(plan, q)).toBeGreaterThan(0.3 * cap);
+    expect(deployNow(plan, q, 0.01 * cap, 5e6, false)).toBe(true);
   });
 
   it('while saving, spends only charge the rest of the lap puts back', () => {
