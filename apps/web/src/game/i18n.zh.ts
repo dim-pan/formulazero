@@ -142,7 +142,7 @@ const EXACT: Record<string, string> = {
   'Not signed in': '未登录', '2026 real pole': '2026 真实杆位',
 
   // Home: daily challenge
-  'Time of day': '时段', 'Your best': '你的最佳', "Today's leaderboard": '今日排行榜', "Today's challenge": '今日挑战',
+  'Time of day': '时段', 'Your best': '你的最佳', 'Your lap': '你的单圈', "Today's leaderboard": '今日排行榜', "Today's challenge": '今日挑战',
   'Same track and time of day for everyone. Your fastest lap today counts, stock car. Finish top 3 for a podium on your profile.': '所有人同一条赛道、同一时段。以你今天的最快圈为准，使用原厂调校。进入前三即可在个人资料中获得领奖台记录。',
   'Sign in to enter': '登录后参加', 'Start challenge': '开始挑战', 'Improve your time': '刷新成绩',
   'The daily challenge is for signed-in drivers. Your name and laps carry over.': '每日挑战仅限已登录的车手参加。你的名字和圈速会保留。',
@@ -212,6 +212,7 @@ const EXACT: Record<string, string> = {
   'controller connected': '手柄已连接', '· controller connected': '· 手柄已连接', 'Best played with a controller': '用手柄玩效果最佳', 'Try your phone as a controller': '试试把手机当手柄',
   'Ranked multiplayer is live': '多人排位赛已上线', 'Every public race now earns a driver rating. Climb the global rankings.': '现在每场公开比赛都会计入车手评分，冲击全球排名吧。',
   'More': '更多', 'Submitting lap...': '正在提交圈速…', 'Posting lap, then home...': '正在提交圈速，然后返回首页…',
+  'Compare': '对比', 'Race a see-through copy of your best lap': '与你最佳单圈的半透明影子比赛', 'Compare with your best lap': '与你的最佳单圈对比', 'Finish a clean lap: it becomes your ghost': '完成一个有效单圈，它就会成为你的幽灵车',
   'Ghost': '幽灵车', 'Hide': '隐藏', 'Show': '显示', 'Battery': '电池', 'Wings': '尾翼', 'CORNER': '弯道', 'Ghost inputs': '幽灵车操作', 'Track map': '赛道地图', 'Show map': '显示地图', 'Older lap: no pedal data': '旧成绩：无踏板数据',
   'Edit HUD layout': '编辑界面布局', 'Edit HUD': '编辑界面', 'Drag a block to move it. Pick one to resize or hide it.': '拖动模块可移动，选中后可缩放或隐藏。', 'No block picked': '未选中模块', 'Smaller': '缩小', 'Bigger': '放大', 'Reset block': '重置此模块', 'Reset all': '全部重置', 'Track and menu': '赛道与菜单', 'Lap times': '圈速', 'Room and standings': '房间与排名', 'Map and ghost inputs': '地图与幽灵车操作', 'Feedback and share': '反馈与分享', 'Gear': '挡位', 'Speed': '速度', 'Wing mode and assists': '尾翼模式与辅助', 'Pedal trace': '踏板曲线', 'G-meter': 'G 值表',
   'Same braking point': '刹车点相同', 'BRAKING': '刹车', 'DEPLOY': '放电', 'HARVEST': '回收', 'STRAIGHT': '直道',
@@ -263,6 +264,8 @@ export const ZH_PATTERNS: [RegExp, string | ((...g: string[]) => string)][] = [
   [/^(\w+) is defending the inside$/, '$1 正在防守内线'],
   [/^This track does not work yet\. (.+)$/, '该赛道还不能使用。$1'],
   [/^([\d,]+) plays?$/, '$1 次游玩'],
+  [/^Racing your best, (.+)$/, '正在与你的最佳单圈比赛：$1'],
+  [/^Racing your fastest recorded lap, (.+)$/, '正在与你已记录的最快单圈比赛：$1'],
   [/^(\d+) corners$/, '$1 个弯'],
   [/^(\d+) drivers?$/, '$1 名车手'],
   [/^You already played on patch\. Your (\d+) laps? there will move to this driver\.$/, '你已在 patch 上玩过，那里的 $1 圈成绩将转移到这位车手。'],

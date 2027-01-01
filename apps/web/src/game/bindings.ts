@@ -25,7 +25,7 @@ export const BIND_LABEL: Record<BindId, string> = {
   shiftUp: 'Shift up', shiftDown: 'Shift down',
   boost: 'Overtake boost', aero: 'Aero mode', slipstream: 'Hold the slipstream',
   camera: 'Next camera', lookBack: 'Look back', lookLeft: 'Look left', lookRight: 'Look right',
-  board: 'Leaderboard', tuning: 'Settings', telemetry: 'Download telemetry', mute: 'Mute', hud: 'Hide / show HUD', help: 'Controls',
+  board: 'Leaderboard', compare: 'Compare with your best lap', tuning: 'Settings', telemetry: 'Download telemetry', mute: 'Mute', hud: 'Hide / show HUD', help: 'Controls',
 };
 
 export const BIND_GROUPS: { title: string; ids: BindId[] }[] = [
@@ -34,7 +34,7 @@ export const BIND_GROUPS: { title: string; ids: BindId[] }[] = [
   { title: 'Gears', ids: ['shiftUp', 'shiftDown'] },
   { title: 'Energy & aero', ids: ['boost', 'aero', 'slipstream'] },
   { title: 'Camera', ids: ['camera', 'lookBack', 'lookLeft', 'lookRight'] },
-  { title: 'Other', ids: ['board', 'tuning', 'telemetry', 'mute', 'hud', 'help'] },
+  { title: 'Other', ids: ['board', 'compare', 'tuning', 'telemetry', 'mute', 'hud', 'help'] },
 ];
 export const BIND_IDS: BindId[] = BIND_GROUPS.flatMap((g) => g.ids);
 const DRIVE: ReadonlySet<BindId> = new Set<DriveBind>(['throttle', 'brake', 'steerLeft', 'steerRight', 'boost', 'lookBack', 'lookLeft', 'lookRight']);
@@ -48,7 +48,7 @@ export const DEFAULT_KEYS: KeyMap = {
   shiftUp: ['Space'], shiftDown: ['ShiftLeft', 'ShiftRight'],
   boost: ['KeyM', 'KeyE'], aero: ['KeyF'], slipstream: ['KeyQ'],
   camera: ['KeyC'], lookBack: ['KeyB', 'End'], lookLeft: ['Delete'], lookRight: ['PageDown'],
-  board: ['KeyL'], tuning: ['KeyG'], telemetry: ['KeyT'], mute: ['KeyN'], hud: ['KeyU'], help: ['KeyH'],
+  board: ['KeyL'], compare: ['KeyV'], tuning: ['KeyG'], telemetry: ['KeyT'], mute: ['KeyN'], hud: ['KeyU'], help: ['KeyH'],
 };
 
 // Standard-mapping buttons: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Start, 10 L3, 11 R3, 12-15 D-pad.
@@ -58,7 +58,7 @@ export const DEFAULT_PAD: PadMap = {
   shiftUp: 5, shiftDown: 4,
   boost: 0, aero: 2, slipstream: 1,
   camera: 3, lookBack: 11, lookLeft: null, lookRight: null,
-  board: null, tuning: null, telemetry: null, mute: null, hud: null, help: null,
+  board: null, compare: null, tuning: null, telemetry: null, mute: null, hud: null, help: null,
 };
 
 /** Which controller stick steers; the other one moves the camera. */

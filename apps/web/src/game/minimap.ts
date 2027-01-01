@@ -12,6 +12,7 @@ export class Minimap {
   private rot = 0;
   private sectorPaths: SVGPathElement[] = [];
   private others: SVGGElement;
+  private ghost: SVGGElement;
   private arrow: SVGPathElement;
   private dots = new Map<number, { g: SVGGElement; label: SVGTextElement }>();
 
@@ -106,6 +107,14 @@ export class Minimap {
     arrow.setAttribute('stroke-width', '1.5');
     this.car.appendChild(arrow);
     svg.appendChild(this.car);
+
+    // The lap you race against (ghostCar.ts).
+    this.ghost = document.createElementNS(NS, 'g');
+    this.ghost.setAttribute('class', 'mm-ghost');
+    // A pin over its place, so that it shows even right beside us.
+    this.ghost.innerHTML = '<path d="M0,0L-2.5,-6h5z"/><path d="M-5.5,-6V-14.5a5.5,5.5 0 0 1 11,0V-6l-2.75,-2l-2.75,2l-2.75,-2z"/><circle cx="-2" cy="-14.5" r="1.1"/><circle cx="2" cy="-14.5" r="1.1"/>';
+    this.ghost.style.display = 'none';
+    svg.appendChild(this.ghost);
     root.appendChild(svg);
   }
 
@@ -145,6 +154,14 @@ export class Minimap {
       d.g.setAttribute('transform', `translate(${px.toFixed(1)},${py.toFixed(1)})`);
     }
     for (const [slot, d] of this.dots) if (!seen.has(slot)) { d.g.remove(); this.dots.delete(slot); }
+  }
+
+  /** The ghost's place, or null when none is out. */
+  setGhost(at: { x: number; z: number } | null) {
+    this.ghost.style.display = at ? '' : 'none';
+    if (!at) return;
+    const [px, py] = this.toMap(at.x, at.z);
+    this.ghost.setAttribute('transform', `translate(${px.toFixed(1)},${py.toFixed(1)})`);
   }
 
   update(s: CarState) {
