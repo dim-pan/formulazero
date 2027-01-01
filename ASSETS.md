@@ -17,6 +17,7 @@ Credit "FormulaZero, playformula0.com". Most were made with models on [fal.ai](h
 | `public/crowd/`, `public/models/helmet.glb`, `public/dressing/camera-crane.glb` | Meshy on fal.ai |
 | `public/home/` | fal.ai (Nano Banana Pro, FLUX) |
 | `public/home/race.webp` | a screenshot of the game itself (a race against the computer at Bergspiel) |
+| `public/announce/race.jpg`, `public/announce/slipstream.jpg` | screenshots of the game itself (the home screen's Race tile; the slipstream meter in a race) |
 | `public/audio/ui-*.mp3`, `crowd.mp3`, `cheer.mp3` | fal.ai (ElevenLabs sound effects) |
 | `public/dressing/ads.webp` | Drawn by `scripts/dressing/pack-atlas.py`. The boards are parodies, not sponsors |
 
