@@ -131,7 +131,7 @@ const EXACT: Record<string, string> = {
   'Not signed in': '未登录', '2026 real pole': '2026 真实杆位',
 
   // Home: daily challenge
-  'Time of day': '时段', 'Your best': '你的最佳', "Today's leaderboard": '今日排行榜', "Today's challenge": '今日挑战',
+  'Time of day': '时段', 'Your best': '你的最佳', 'Your lap': '你的单圈', "Today's leaderboard": '今日排行榜', "Today's challenge": '今日挑战',
   'Same track and time of day for everyone. Your fastest lap today counts, stock car. Finish top 3 for a podium on your profile.': '所有人同一条赛道、同一时段。以你今天的最快圈为准，使用原厂调校。进入前三即可在个人资料中获得领奖台记录。',
   'Sign in to enter': '登录后参加', 'Start challenge': '开始挑战', 'Improve your time': '刷新成绩',
   'The daily challenge is for signed-in drivers. Your name and laps carry over.': '每日挑战仅限已登录的车手参加。你的名字和圈速会保留。',
@@ -249,6 +249,7 @@ export const ZH_PATTERNS: [RegExp, string | ((...g: string[]) => string)][] = [
   [/^This track does not work yet\. (.+)$/, '该赛道还不能使用。$1'],
   [/^([\d,]+) plays?$/, '$1 次游玩'],
   [/^Racing your best, (.+)$/, '正在与你的最佳单圈比赛：$1'],
+  [/^Racing your fastest recorded lap, (.+)$/, '正在与你已记录的最快单圈比赛：$1'],
   [/^(\d+) corners$/, '$1 个弯'],
   [/^(\d+) drivers?$/, '$1 名车手'],
   [/^You already played on patch\. Your (\d+) laps? there will move to this driver\.$/, '你已在 patch 上玩过，那里的 $1 圈成绩将转移到这位车手。'],

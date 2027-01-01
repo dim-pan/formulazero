@@ -28,6 +28,9 @@ function inTable<T>(mode: IDBTransactionMode, run: (t: IDBObjectStore) => IDBReq
 /** Compare is on until the player switches it off (`saved`: the kept choice); a rival's ghost picked for this track goes first. */
 export const compareOn = (saved: string | null, rival: string | null): boolean => saved !== '0' && !rival;
 
+/** Whether the lap is the best time itself (`bestS`, s): times saved before laps were recorded can be faster. */
+export const isBest = (g: Ghost, bestS: number | null): boolean => bestS === null || g.header.lapMs <= Math.round(bestS * 1000);
+
 export class BestGhost {
   /** The fastest lap known: this visit's or the saved one. */
   lap: Ghost | null = null;

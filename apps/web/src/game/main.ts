@@ -61,7 +61,7 @@ import { Social } from './feedback';
 import { ReplayFlag, ReplayRecorder, asStored, toBase64 } from './replay';
 import { GhostPlayer, GhostRecorder, attachInputs, decodeGhost, encodeGhost, encodeInputs, gunzip, type Ghost } from './ghostTrace';
 import { GhostCar } from './ghostCar';
-import { BestGhost, compareOn } from './bestGhost';
+import { BestGhost, compareOn, isBest } from './bestGhost';
 import { CompareButton } from './compare';
 import { HudLayout } from './hudLayout';
 import { SIM_VERSION, dailyChallenge } from '@fz/sim/rules';
@@ -624,7 +624,8 @@ const refreshBoard = async (): Promise<void> => {
     // The picked ghost follows that player's best as it improves (another input's board can show a slower lap of theirs).
     const g = board.ghostOf ? [...s.top, ...s.near].find((r) => r.user_id === board.ghostOf) : undefined;
     if (g?.ghost_path && g.lap_id !== ghostLap && (ghostMs === null || g.time_ms < ghostMs)) void pickGhost(g, ghostLap === null ? 'restored' : 'followed');
-  } catch (e) { console.warn('leaderboard refresh failed', e); }
+    else if (!g?.ghost_path) rivalMissing();
+  } catch (e) { console.warn('leaderboard refresh failed', e); rivalMissing(); }
   finally {
     setTimeout(() => board?.setRefreshing(false), 400); // keep the pulse visible long enough to notice
     boardBusy = false;
@@ -648,6 +649,7 @@ if (board && ghostCar) { try { board.ghostOf = localStorage.getItem(GHOST_KEY); 
 type GhostSource = 'board' | 'restored' | 'followed';
 async function pickGhost(row: BoardRow | null, source: GhostSource = 'board', off: 'board' | 'failed' | 'console' | 'compare' = 'board'): Promise<void> {
   if (!ghostCar || !board) return;
+  rivalAway = false;
   if (row && comparing) setCompare(false); // one ghost at a time
   try { if (row) localStorage.setItem(GHOST_KEY, row.user_id); else localStorage.removeItem(GHOST_KEY); } catch { /* private mode */ }
   board.setGhost(row?.user_id ?? null);
@@ -693,16 +695,18 @@ if (board) board.onGhost = (row) => void pickGhost(row);
 const COMPARE_KEY = 'fz.compare';
 const bestGhost = track && !trailerMode && !lobby ? new BestGhost(bestKey, mapId) : null; // races have no ghost
 let comparing = false;
+let rivalAway = false; // the remembered rival's ghost is not to be had
 /** Sends out the best lap: at once if no ghost is out, else from the next lap. */
 const shadowBest = () => {
   const lap = comparing ? bestGhost?.lap : null;
-  if (lap) ghostCar!.set(new GhostPlayer(lap, timer!.length), tr('Your best'), true);
-  compareButton?.show(comparing, !comparing ? null : lap ? `Racing your best, ${formatLap(lap.header.lapMs / 1000)}` : 'Finish a clean lap: it becomes your ghost');
+  const best = !!lap && isBest(lap, timer!.allTimeBest?.time ?? null);
+  if (lap) ghostCar!.set(new GhostPlayer(lap, timer!.length), tr(best ? 'Your best' : 'Your lap'), true);
+  compareButton?.show(comparing, !comparing ? null : lap ? `Racing your ${best ? 'best' : 'fastest recorded lap'}, ${formatLap(lap.header.lapMs / 1000)}` : 'Finish a clean lap: it becomes your ghost');
 };
-function setCompare(on: boolean) {
+function setCompare(on: boolean, keepRival = false) {
   if (!bestGhost || on === comparing) return;
   comparing = on;
-  if (on) void pickGhost(null, 'board', 'compare');
+  if (on && !keepRival) void pickGhost(null, 'board', 'compare');
   ghostCar!.clear();
   shadowBest();
 }
@@ -715,9 +719,15 @@ const toggleCompare = () => {
 const compareKey = () => (phone ? '' : binds.keyLabels('compare')[0] ?? '');
 const compareButton = bestGhost ? new CompareButton(toggleCompare, compareKey()) : null;
 if (compareButton) { document.getElementById('hud')!.appendChild(compareButton.el); binds.onChange(() => { compareButton.key = compareKey(); }); }
-const compareWanted = () => { let saved: string | null = null; try { saved = localStorage.getItem(COMPARE_KEY); } catch { /* private mode */ } return compareOn(saved, board?.ghostOf ?? null); };
+const compareWanted = () => { let saved: string | null = null; try { saved = localStorage.getItem(COMPARE_KEY); } catch { /* private mode */ } return compareOn(saved, rivalAway ? null : board?.ghostOf ?? null); };
 /** Turns Compare on where it belongs: at the start, and once a rival's ghost has been put away. */
-function resumeCompare() { if (compareWanted()) setCompare(true); }
+function resumeCompare() { if (compareWanted()) setCompare(true, rivalAway); }
+/** The remembered rival cannot be raced now: your own best drives until they are back on the board. */
+function rivalMissing() {
+  if (!board?.ghostOf || ghostLap !== null) return;
+  rivalAway = true;
+  void bestGhost?.ready.then(resumeCompare);
+}
 if (bestGhost && compareWanted()) ghostCar!.prepare(); // its model loads and compiles behind the loading screen
 void bestGhost?.ready.then(resumeCompare);
 let boardTimer = 0;
@@ -764,13 +774,14 @@ else if (track && board && !trailerMode) {
     board.setStatus(o ? (authError ? 'Sign-in did not finish' : dailyCh && o.anonymous ? 'Sign in to enter the daily challenge'
       : o.name ? `Driving as ${o.name}` : 'Set a time to join') : 'Offline');
     updateAccount();
+    if (!o) rivalMissing();
     if (o) {
       const poll = () => window.setTimeout(() => { if (!document.hidden) void refreshBoard(); poll(); }, 25_000 + Math.random() * 10_000);
       poll();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) queueBoardRefresh(); });
     }
     return refreshBoard();
-  }).catch((e: unknown) => { console.error(e); board.setStatus('Offline'); });
+  }).catch((e: unknown) => { console.error(e); board.setStatus('Offline'); rivalMissing(); });
 }
 /** A player's track counts as played once the car crosses the line to start a lap. */
 let played = false;
@@ -1323,7 +1334,7 @@ function tick(now: number) {
       const lapGhost = ghostRec.cut(timer.lastCompleted - timer.lastLap!, timer.lastCompleted, timer.length,
         { track: mapId, simVersion: SIM_VERSION, lapMs: Math.round(timer.lastLap! * 1000) });
       lastGhost = lapGhost ?? lastGhost;
-      if (lapGhost && timer.lastLapValid && bestGhost?.offer(lapGhost)) shadowBest();
+      if (lapGhost && timer.lastLapValid && canPost() && bestGhost?.offer(lapGhost)) shadowBest();
       onLapFinished(timer.lastLap!, timer.lastLapValid, timer.lastSectors, lapGhost);
     }
     let ghostGap: number | null = null;

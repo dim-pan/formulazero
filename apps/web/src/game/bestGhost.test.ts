@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BestGhost, compareOn, type GhostStore } from './bestGhost';
+import { BestGhost, compareOn, isBest, type GhostStore } from './bestGhost';
 import { GhostRecorder, type Ghost } from './ghostTrace';
 
 /** A 100 m lap of `lapS` seconds, as the game records it. */
@@ -27,6 +27,12 @@ describe('Compare', () => {
 });
 
 describe('best lap for Compare', () => {
+  it('is called the best only when no faster time is known', () => {
+    expect(isBest(lap(5), null)).toBe(true);
+    expect(isBest(lap(5), 5)).toBe(true);
+    expect(isBest(lap(5), 4.2)).toBe(false);
+  });
+
   it('keeps the fastest lap, and finds it again on the next visit', async () => {
     const store = memory();
     const best = new BestGhost('k', 'a', store);
