@@ -56,6 +56,28 @@ describe('slipstream online', () => {
     expect(won.gain).toBeCloseTo(before - 2, 1);
   });
 
+  it('ignores a car whose position or speed is broken', () => {
+    const car = start(250), wake = new Wake(car), S = car.state, bad = { x: NaN, y: NaN, z: NaN };
+    const good = { pos: { x: S.pos.x + 15, y: 0, z: S.pos.z }, vel: { ...S.vel } };
+    wake.look([{ pos: bad, vel: { ...S.vel } }, good, { pos: good.pos, vel: bad }]);
+    for (let i = 0; i < 500; i++) wake.step(DT);
+    expect(wake.share).toBeGreaterThan(0.3);
+    wake.look([{ pos: bad, vel: bad }]);
+    for (let i = 0; i < 3000; i++) wake.step(DT);
+    expect(wake.share).toBe(0);
+    expect(Number.isFinite(S.vel.x + S.vel.z + wake.gain)).toBe(true);
+  });
+
+  it('holds off recharging only close behind someone, with charge left to fight', () => {
+    const far = chase(6, 80).wake, { wake, car } = chase(1, 20);
+    expect(far.share).toBeGreaterThan(0.05);
+    expect(far.fighting).toBe(false);
+    car.state.soc = 0.5 * car.params.powertrain.esCapacity;
+    expect(wake.fighting).toBe(true);
+    car.state.soc = 0.1 * car.params.powertrain.esCapacity;
+    expect(wake.fighting).toBe(false);
+  });
+
   it('wins nothing on the meter while held up on the tail of the one ahead', () => {
     const car = start(250), wake = new Wake(car), S = car.state;
     for (let i = 0; i < 5000; i++) {
