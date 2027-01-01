@@ -1,13 +1,20 @@
+// The 2026-spec hybrid open-wheeler: a wheeled vehicle with active aero and ground effect (systems/activeAero.ts),
+// a hybrid MGU-K (systems/ers.ts), a rear-wheel-drive gearbox with a limited-slip diff, and driver assists.
 import {
   add, addScaled, clamp, cross, dot, len, lerp, normalize, qConj, qFromAxisAngle, qIdentity, qIntegrate, qMul,
-  qRotate, scale, smooth01, sub, v3, type Quat, type Vec3,
+  qRotate, scale, smooth01, sub, v3, type Vec3,
 } from './math';
 import { footprint, resolveContact } from './contact';
-import { effectiveTyreTemp, floorFactor, mgukLimitKw, TC_LEVELS, thermalGrip, type AxleParams, type CarParams } from './params';
+import { effectiveTyreTemp, TC_LEVELS, thermalGrip, type AxleParams, type CarParams } from './params';
 import { peakSlip, tyreForces } from './tyre';
-import { sinkFraction, TARMAC, type SurfaceModel, type SurfaceName } from './surface';
+import { sinkFraction, TARMAC, type SurfaceModel } from './surface';
+import { flatGround, GRAVITY, newWheel, type DriveControls, type Ground, type GroundSample, type Vehicle, type WheeledState, type WheelState } from './vehicle';
+import { initialAero, stepActiveAero, type AeroControls, type AeroState } from './systems/activeAero';
+import { ersDeploy, ersNewLap, ersRegen, ersSuperclip, type ErsState, type HybridControls } from './systems/ers';
 
-export const GRAVITY = 9.81;
+export { flatGround, GRAVITY, type Ground, type GroundSample, type WheelState } from './vehicle';
+export type { AeroMode } from './systems/activeAero';
+
 const X = v3(1, 0, 0);
 const Y = v3(0, 1, 0);
 const Z = v3(0, 0, 1);
@@ -16,97 +23,24 @@ const Z = v3(0, 0, 1);
 // settles near 105 C instead of running away: hotter tyres slide more, which heats them more.
 const CORE_AIR = 0.15, CORE_AIR_HOT = 0.1, CORE_HOT = 100; // share, share per C over CORE_HOT, C
 
-export interface GroundSample {
-  height: number;
-  normal: Vec3;
-  surface?: SurfaceModel; // default tarmac
-}
-
-export interface Ground {
-  sample(x: number, z: number): GroundSample;
-}
-
-export const flatGround: Ground = { sample: () => ({ height: 0, normal: Y }) };
-
-export type AeroMode = 'auto' | 'corner' | 'straight';
-
 /** Commands after input shaping: what the car's systems receive. */
-export interface Controls {
-  steer: number; // road-wheel angle, rad, positive = left
-  throttle: number; // 0..1
-  brake: number; // 0..1
-  boost: boolean; // MGU-K override
-  aeroMode: AeroMode;
-  /** Inside an FIA straight-mode zone (2026). When set, auto aero opens only here; unset keeps the speed rule (tests). */
-  aeroZone?: boolean;
-  /** Energy plan allows MGU-K deployment here (default true). Boost (Overtake) always deploys. */
-  deploy?: boolean;
-  /** Superclip: harvest at this MGU-K power (kW) at full throttle, as planned at the end of long straights. */
-  superclipKw?: number;
-  shiftUp: boolean; // edge-triggered
-  shiftDown: boolean;
-}
+export type Controls = DriveControls & AeroControls & HybridControls;
 
 export const idleControls = (): Controls => ({
   steer: 0, throttle: 0, brake: 0, boost: false, aeroMode: 'auto', shiftUp: false, shiftDown: false,
 });
 
-export interface WheelState {
-  omega: number; // rad/s
-  spin: number; // accumulated angle for rendering
-  compression: number; // m
-  load: number; // N
-  kappa: number;
-  alpha: number;
-  fx: number;
-  fy: number;
-  contact: boolean;
-  absScale: number;
-  surface: SurfaceName;
-  sink: number; // gravel sinkage, m
-  vx: number; // contact patch speed along the wheel, m/s
-  slide: number; // contact patch sliding speed, m/s
-  grip: number; // effective surface friction multiplier this step
-  dragX: number; // surface drag along the wheel heading, N (grass, gravel)
-  dragY: number; // surface drag to the wheel's left, N (gravel ploughing)
-  tempSurface: number; // C, tread surface
-  tempBulk: number; // C, tyre bulk
-  peakScale: number; // peak slip moves by grip / stiffness on this surface (grass ~1.6, gravel more)
-}
-
-export interface CarState {
-  time: number;
-  pos: Vec3;
-  rot: Quat;
-  vel: Vec3;
-  angVel: Vec3;
+export interface CarState extends WheeledState, AeroState, ErsState {
   wheels: WheelState[]; // FL, FR, RL, RR
-  steer: number;
   gear: number; // 1..8, -1 = reverse
   reverseHold: number; // s stopped with the brake held, counting toward reverse
-  rpm: number;
-  soc: number; // J in the energy store
-  lapRecharge: number; // J harvested this lap, at the DC bus
-  lapDistance: number; // m travelled since the lap harvest counter reset
-  mgukPower: number; // W, + deploy, - harvest
-  aeroBlend: number; // 0 corner .. 1 straight
-  rideHeight: number; // mean floor height above ground at the axles, m
-  floorFactor: number; // floor downforce multiplier from ride height
   tcScale: number;
-  throttleApplied: number;
-  brakeApplied: number;
-  gForce: Vec3; // body frame: x long, y vert, z lat (right +), in g
   shiftCooldown: number;
   engineBrake: number; // engine braking at the wheels, N m (smoothed when that assist is on)
   ebFill: number; // s left of the post-downshift engine braking fill
 }
 
-const newWheel = (): WheelState => ({
-  omega: 0, spin: 0, compression: 0, load: 0, kappa: 0, alpha: 0, fx: 0, fy: 0, contact: false, absScale: 1,
-  surface: 'tarmac', sink: 0, vx: 0, slide: 0, grip: 1, dragX: 0, dragY: 0, tempSurface: 85, tempBulk: 85, peakScale: 1,
-});
-
-export class Car {
+export class Car implements Vehicle<CarState, Controls> {
   state: CarState;
 
   constructor(public params: CarParams, public ground: Ground = flatGround) {
@@ -115,11 +49,12 @@ export class Car {
   }
 
   private initialState(): CarState {
+    const { aeroBlend, rideHeight, floorFactor } = initialAero(this.params.aero);
     return {
       time: 0, pos: v3(), rot: qIdentity(), vel: v3(), angVel: v3(),
       wheels: [newWheel(), newWheel(), newWheel(), newWheel()],
-      steer: 0, gear: 1, reverseHold: 0, rpm: 0, soc: this.params.powertrain.esCapacity, lapRecharge: 0, lapDistance: 0, mgukPower: 0, aeroBlend: 0,
-      rideHeight: this.params.aero.groundEffect.staticHeight, floorFactor: 1,
+      steer: 0, gear: 1, reverseHold: 0, rpm: 0, soc: this.params.powertrain.esCapacity, lapRecharge: 0, lapDistance: 0, mgukPower: 0, aeroBlend,
+      rideHeight, floorFactor,
       tcScale: 1, throttleApplied: 0, brakeApplied: 0, gForce: v3(), shiftCooldown: 0, engineBrake: 0, ebFill: 0,
     };
   }
@@ -200,8 +135,7 @@ export class Car {
 
   /** Start a new lap for the per-lap harvest limit. */
   newLap(): void {
-    this.state.lapRecharge = 0;
-    this.state.lapDistance = 0;
+    ersNewLap(this.state);
   }
 
   /**
@@ -303,34 +237,8 @@ export class Car {
       torque = add(torque, cross(sub(point, S.pos), f));
     };
 
-    // Aero: active front and rear wings blend between corner and straight modes.
-    const A = P.aero;
-    let target = 0;
-    if (c.aeroMode === 'straight') target = 1;
-    else if (c.aeroMode === 'auto') {
-      // Straight mode is allowed only inside designated zones and drops back to corner mode on the brakes.
-      const allowed = c.aeroZone ?? (Math.abs(c.steer) < 0.012 && vKmh > A.autoMinKmh);
-      const open = allowed && c.throttle > 0.95 && c.brake < 0.01;
-      target = open ? 1 : 0;
-    }
-    S.aeroBlend = clamp(S.aeroBlend + clamp(target - S.aeroBlend, -dt / A.switchTime, dt / A.switchTime), 0, 1);
-    const clA = lerp(A.corner.clA, A.straight.clA, S.aeroBlend);
-    const cdA = lerp(A.corner.cdA, A.straight.cdA, S.aeroBlend);
-    const bal = lerp(A.corner.balance, A.straight.balance, S.aeroBlend);
-    // Ground effect: floor downforce depends on the mean floor height at the two axles.
-    const ge = A.groundEffect;
-    let rideSum = 0;
-    for (const ax of [P.front, P.rear]) {
-      const p = add(S.pos, qRotate(S.rot, v3(ax.x, ge.staticHeight - P.cgHeight, 0)));
-      rideSum += p.y - this.ground.sample(p.x, p.z).height;
-    }
-    S.rideHeight = rideSum / 2;
-    S.floorFactor = floorFactor(S.rideHeight, ge);
-    const qDyn = 0.5 * A.rho * speed * speed;
-    const downforce = qDyn * (clA + ge.floorClA * (S.floorFactor - 1));
-    applyAt(scale(up, -downforce * bal), addScaled(S.pos, fwd, P.front.x));
-    applyAt(scale(up, -downforce * (1 - bal)), addScaled(S.pos, fwd, P.rear.x));
-    if (speed > 0.1) applyAt(scale(S.vel, (-qDyn * cdA) / speed), S.pos);
+    // Aero: active wings and the floor.
+    stepActiveAero(S, P, this.ground, c, dt, vKmh, speed, fwd, up, applyAt);
 
     // Suspension: one ray per corner from the hardpoint down the body's up axis.
     const axles: AxleParams[] = [P.front, P.front, P.rear, P.rear];
@@ -464,27 +372,13 @@ export class Car {
     } else S.engineBrake = engineBrake * Math.abs(ratio);
     crank -= engineBrake;
 
-    // MGU-K deploy.
-    const m = pt.mguk;
+    // MGU-K deploy, or superclip harvest at full throttle.
     let deploy = 0;
-    // Deploy where the plan allows it, unless superclipping here; Overtake (boost) always deploys.
-    if (S.soc > 0 && throttle > 0 && rpm < pt.revLimit && (((c.deploy ?? true) && !c.superclipKw) || c.boost)) {
-      const pk = throttle * mgukLimitKw(vKmh, c.boost, m) * 1000;
-      const tk = Math.min(pk / omegaT, m.maxCrankTorque);
-      crank += tk;
-      deploy = tk * omegaT;
-      S.soc = Math.max(0, S.soc - (deploy / m.efficiency) * dt);
-    }
-    // Superclip: at full throttle near the end of a straight the MGU-K harvests instead, within the lap limit.
+    const dep = ersDeploy(S, pt, c, throttle, rpm, omegaT, vKmh, dt);
+    if (dep) { crank += dep.tk; deploy = dep.power; }
     let clip = 0;
-    if (deploy === 0 && c.superclipKw && throttle > 0.9 && !c.boost && S.soc < pt.esCapacity && S.lapRecharge < pt.rechargePerLap && rpm < pt.revLimit) {
-      const tk = Math.min((c.superclipKw * 1000) / omegaT, m.maxCrankTorque);
-      crank -= tk;
-      clip = tk * omegaT;
-      const e = Math.min(clip * m.efficiency * dt, pt.esCapacity - S.soc, pt.rechargePerLap - S.lapRecharge);
-      S.soc += e;
-      S.lapRecharge += e;
-    }
+    const sc = deploy === 0 ? ersSuperclip(S, pt, c, throttle, rpm, omegaT, dt) : null;
+    if (sc) { crank -= sc.tk; clip = sc.power; }
     let driveAxle = crank * ratio * pt.drivelineEff;
 
     // Brakes, with MGU-K harvest taking the first share of the rear braking.
@@ -492,20 +386,9 @@ export class Car {
     S.brakeApplied = c.brake;
     let rearFriction = tb * (1 - P.brakes.frontBias);
     let harvest = 0;
-    S.lapDistance += speed * dt;
-    if (S.lapDistance > pt.rechargeResetDistance) this.newLap();
-    const lapBudget = pt.rechargePerLap - S.lapRecharge;
-    if (c.brake > 0 && S.soc < pt.esCapacity && lapBudget > 0 && rearOmega > 5) {
-      const maxHarvest = Math.min(m.maxPower, lapBudget / (m.efficiency * dt));
-      const demand = Math.min(rearFriction, maxHarvest / rearOmega, m.maxCrankTorque * ratio);
-      rearFriction -= demand;
-      // Brake-by-wire backs regen off with ABS so harvest can't lock the rears.
-      const regen = demand * (P.assists.abs ? Math.min(wl.absScale, wr.absScale) : 1);
-      driveAxle -= regen;
-      harvest = regen * rearOmega;
-      S.soc = Math.min(pt.esCapacity, S.soc + harvest * m.efficiency * dt);
-      S.lapRecharge += harvest * m.efficiency * dt;
-    }
+    const absRear = P.assists.abs ? Math.min(wl.absScale, wr.absScale) : 1;
+    const rg = ersRegen(S, pt, c.brake, rearFriction, rearOmega, ratio, absRear, speed, dt);
+    if (rg) { rearFriction -= rg.demand; driveAxle -= rg.regen; harvest = rg.power; }
     S.mgukPower = deploy - harvest - clip;
 
     // Limited-slip differential.
