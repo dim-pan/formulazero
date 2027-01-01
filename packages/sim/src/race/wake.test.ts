@@ -51,10 +51,22 @@ describe('slipstream online', () => {
     wake.look([{ pos: { x: S.pos.x - 15, y: 0, z: 0 }, vel: { ...S.vel } }, { pos: { x: S.pos.x, y: 0, z: 2.5 }, vel: { ...S.vel } }]);
     wake.step(DT);
     expect(wake.share).toBe(0);
-    const { car: hit, wake: won } = chase(6, 15), before = won.gain;
-    hit.state.vel.x *= 0.95;
-    won.look([]);
-    won.step(DT);
-    expect(won.gain).toBeLessThan(before - 2);
+    const { wake: won } = chase(6, 15), before = won.gain;
+    won.step(DT, 2);
+    expect(won.gain).toBeCloseTo(before - 2, 1);
+  });
+
+  it('wins nothing on the meter while held up on the tail of the one ahead', () => {
+    const car = start(250), wake = new Wake(car), S = car.state;
+    for (let i = 0; i < 5000; i++) {
+      if (i % FRAME === 0) wake.look([{ pos: { x: S.pos.x + 5.7, y: 0, z: S.pos.z }, vel: { ...S.vel } }]);
+      const v = S.vel.x;
+      car.step(DT, { ...idleControls(), throttle: 1 });
+      const over = Math.max(0, S.vel.x - v); // they do not let it go any quicker
+      S.vel.x -= over;
+      wake.step(DT, over);
+    }
+    expect(wake.share).toBeGreaterThan(0.4);
+    expect(wake.gain).toBeLessThan(0.5);
   });
 });

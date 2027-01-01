@@ -1289,6 +1289,7 @@ function tick(now: number) {
     const cmd = held ? { ...own, steer: held.steer } : own;
     if (auto) { shiftUp ||= auto.shiftUp; shiftDown ||= auto.shiftDown; }
     car.step(DT, { ...cmd, boost: input.boost, aeroMode, shiftUp, shiftDown, aeroZone: zone.aero, deploy: zone.deploy, superclipKw: zone.clip });
+    const before = car.forwardSpeed;
     const hit = track ? collideWalls(car, track.ground) : 0;
     if (track && !pilot && !trailer) {
       const speed = Math.hypot(car.state.vel.x, car.state.vel.z);
@@ -1299,7 +1300,7 @@ function tick(now: number) {
       if (collideCars(car, others) > 0) carHitAt = car.state.time;
       for (const o of others) { o.pos.x += o.vel.x * DT; o.pos.y += o.vel.y * DT; o.pos.z += o.vel.z * DT; }
     }
-    mp?.step(DT, hit);
+    mp?.step(DT, hit, Math.max(0, before - car.forwardSpeed)); // speed lost to walls and cars
     shiftUp = shiftDown = false;
     telemetry.sample(car.state, DT);
     const lastSnap = snaps[snaps.length - 1];

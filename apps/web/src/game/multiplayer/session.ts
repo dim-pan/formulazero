@@ -152,7 +152,7 @@ export class MpSession {
   }
 
   /** The car jumped (reset, rewind): the next state says so, so the server does not flag a teleport. */
-  noteRespawn(): void { this.respawned = true; this.respawnAt = performance.now(); }
+  noteRespawn(): void { this.wake.clear(); this.respawned = true; this.respawnAt = performance.now(); }
   /** The car was placed in its own grid box: a jump for the server's checks, but no ghosting (nobody is there). */
   noteGridPlacement(): void { this.respawned = true; }
 
@@ -279,7 +279,7 @@ export class MpSession {
   contactCars(): OtherCar[] | null { return this.contact && !this.ghost ? this.remotes.contactCars : null; }
 
   /** One physics step, after our car's own: its slipstream. */
-  step(dt: number, _wall: number): void { this.wake.step(dt); }
+  step(dt: number, _wall: number, lost: number): void { this.wake.step(dt, lost); }
 
   /** In a slipstream, or still quicker from one: our car does not recharge with the foot down now (main.ts). */
   get fighting(): boolean { return this.wake.fighting; }
