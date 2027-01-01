@@ -15,7 +15,7 @@ const KEYS_EN: [string, string, string][] = [
   ['Change camera', 'C', 'Y'], ['Look back', 'B', 'R3'], ['Rewind 3 s (invalidates the lap)', 'X', 'View'], ['Restart from the grid', 'R', 'Start'],
   ['Leaderboard', 'L', ''], ['Setup panel: car, assists, energy strategy', 'G', ''], ['All controls', 'H', ''],
 ];
-const labels = (names: string[]) => KEYS_EN.map(([, k, p], i) => [names[i], k, p === 'Left stick' ? names[13] : p] as [string, string, string]);
+const labels = (names: string[]) => KEYS_EN.map(([, k, p], i) => [names[i], k, p === 'Left stick' ? names[KEYS_EN.length] : p] as [string, string, string]);
 
 export const HOW_TO: Record<Lang, HowTo> = {
   en: {

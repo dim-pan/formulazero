@@ -1209,7 +1209,7 @@ function tick(now: number) {
   const pausing = paused || announcements?.open || social.open || settingsOpen || phonePair?.isOpen || slowTipsOpen || hud.helpOpen || wheelSetup.open || hudLayout?.open || board?.promptOpen;
   const menu = pausing || leaveConfirm.open;
   if (leaveConfirm.open) { input.raw = { ...input.raw, steer: 0, throttle: 0, brake: 0 }; input.boost = false; }
-  controls.cursorNeeded = !!menu; // menus need the cursor
+  controls.cursorNeeded = !!menu || !!bots?.resultUp; // menus need the cursor
   if (controls.cursorNeeded || !mouseSteer.on) controls.releaseMouse();
   const refused = performance.now() - controls.lockRefusedAt < 2000;
   msHud.update(controls.mouseSteering, mouseSteer.on && !controls.mouseLocked && !controls.cursorNeeded && !mobile && !loading.active, refused);
@@ -1572,7 +1572,7 @@ requestAnimationFrame(frame);
 const atmosphereReady = loading.track(world.atmosphere.ready, 'atmosphere');
 // Multiplayer joins while the track loads, and the loading screen waits for our grid box, so the first frame
 // already shows the car in it (never at the default spawn first).
-const joined = lobby && track ? loading.track(startMultiplayer(lobby), 'race') : botRace && track ? loading.track(startBotRace(botRace), 'race') : Promise.resolve();
+const joined = lobby && track ? loading.track(startMultiplayer(lobby), 'race') : botRace && track ? loading.track(startBotRace(botRace).catch((e: unknown) => { failStartup('load_failed', e); throw e; }), 'race') : Promise.resolve();
 Promise.all([trees, atmosphereReady, joined])
   .then(() => loading.finish(world.renderer, world.scene, rig.camera, () => world.atmosphere.render(0), () => scatter?.prime(rig.camera),
     autoGfx?.needsTest ? () => autoGfx.test() : undefined))

@@ -138,6 +138,8 @@ export class BotSession {
 
   // What main.ts asks of any race.
   get phase(): 'countdown' | 'racing' | 'results' { return this.race.held ? 'countdown' : this.race.phase === 'over' ? 'results' : 'racing'; }
+  /** The result page is on screen, with its buttons. */
+  get resultUp(): boolean { return !this.page.classList.contains('hidden'); }
   readonly racing = true;
   readonly watching = false;
   readonly doneRacing = false;
