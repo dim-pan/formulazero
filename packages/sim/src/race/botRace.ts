@@ -543,6 +543,9 @@ export class BotRace {
     return !c ? 60 : c.toBrake > 0 ? (this.secondsTo(r.s + c.toBrake) - this.secondsTo(r.s)) * PACE_TIMES : 0;
   }
 
+  /** The player is on the last lap. */
+  get lastLap(): boolean { return this.player.progress >= (this.o.laps - 1) * this.length; }
+
   /** What it has for an attack on the player. */
   private means(r: Rival): Means | undefined {
     const b = r.battery, p = this.player;
@@ -555,7 +558,7 @@ export class BotRace {
     // between them grow with the speed, to what they come to at the end of the straight.
     const faster = r.car.forwardSpeed - (this.did[this.spot(r.s)] || p.car.forwardSpeed);
     const need = -this.gap(r, p) * PACE_TIMES * this.o.driver.targetAt(r.s + to, PACE_TIMES) + this.long + CLEAR_BY;
-    return { fit: b.ready, dry: b.dry, edge: b.charge - p.car.state.soc / p.car.params.powertrain.esCapacity, run, straight, able: b.wins(r.s, to, seconds, faster, p.car.state.soc / p.car.params.powertrain.esCapacity) > need };
+    return { fit: b.ready, dry: b.dry, edge: b.charge - p.car.state.soc / p.car.params.powertrain.esCapacity, run, straight, able: b.wins(r.s, to, seconds, faster, p.car, this.lastLap) > need };
   }
 
   /** How it drives from here on: what the pack asks of it, and its own mistakes. */

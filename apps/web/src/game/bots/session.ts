@@ -163,6 +163,9 @@ export class BotSession {
   /** The player is after a place, or next to somebody: their car does not recharge with the foot down now (main.ts). */
   get fighting(): boolean { return this.race.fighting; }
 
+  /** Nothing to save the battery for after this lap. */
+  get lastLap(): boolean { return this.race.lastLap; }
+
   /** The slipstream key: be steered in line behind whoever is just ahead, down a straight, or give it up again. */
   toggleHold(raw: RawInput): void {
     const { race, o } = this;

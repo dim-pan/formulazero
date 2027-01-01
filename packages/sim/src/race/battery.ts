@@ -6,7 +6,7 @@
 // up, and that is when it can be passed back. How empty it runs itself, and how soon it is over it, is the level's (game balance).
 import type { Car, Controls } from '../car';
 import { smooth01 } from '../math';
-import { deployNow, inZones, SUPERCLIP_KW, type EnergyPlan } from '../strategy';
+import { Deployer, inZones, raceSpendAhead, SUPERCLIP_KW, type EnergyPlan } from '../strategy';
 import type { LevelSpec } from './levels';
 
 const SAVES = 0.5; // share of a full battery kept without a plan
@@ -41,6 +41,7 @@ export class Battery {
   boosting = false;
   /** The track's energy plan, once it is worked out. */
   plan: EnergyPlan | null = null;
+  private power = new Deployer();
   private usable = false; // on a straight worth spending on
   private debt = 0; // share of a full battery it is allowed to be behind its plan
 
@@ -54,21 +55,14 @@ export class Battery {
   get dry(): boolean { return this.charge < this.spec.least + 0.02; }
 
   /** Metres it wins on the player with an attack from here to the next braking point, `to` m on and `seconds` away, `faster` m/s quicker
-   *  already. Their car uses its battery where the plan says, if it has any (`theirs`, share of a full one): the straights where it does
-   *  not are the ones to attack on. */
-  wins(s: number, to: number, seconds: number, faster: number, theirs: number): number {
-    const { mguk, esCapacity } = this.car.params.powertrain, full = (esCapacity * mguk.efficiency) / mguk.maxPower; // s of full power in a full battery
-    const mine = Math.min(seconds, Math.max(0, this.charge - this.spec.least) * full), other = Math.min(seconds, Math.min(theirs, this.uses(s, to)) * full);
+   *  already. Their car (`them`) uses its battery where the plan says, as far as its charge allows: the straights where it does
+   *  not are the ones to attack on. `last`: they are on their last lap. */
+  wins(s: number, to: number, seconds: number, faster: number, them: Car, last = false): number {
+    const { mguk, esCapacity, rechargePerLap } = this.car.params.powertrain, full = (esCapacity * mguk.efficiency) / mguk.maxPower; // s of full power in a full battery
+    const theirs = this.plan ? raceSpendAhead(this.plan, s, to, them.state.soc, rechargePerLap - them.state.lapRecharge, last) / esCapacity : 0;
+    const mine = Math.min(seconds, Math.max(0, this.charge - this.spec.least) * full), other = Math.min(seconds, theirs * full);
     const more = Math.max(-seconds, mine - other), after = Math.max(0, seconds - Math.max(mine, other)); // s of power it has over them, and s at the speed that gave
     return faster * seconds + Math.sign(more) * 0.5 * GAINS * more * more + GAINS * more * after;
-  }
-
-  /** Share of a full battery the plan spends on the next `to` m. */
-  private uses(s: number, to: number): number {
-    const p = this.plan;
-    if (!p) return 0;
-    const n = p.deployAhead.length, at = (x: number) => p.deployAhead[Math.floor((((x % p.length) + p.length) % p.length) / p.step) % n], a = at(s), b = at(s + to);
-    return (a >= b ? a - b : a + p.deployAhead[0] - b) / this.car.params.powertrain.esCapacity;
   }
 
   /** Share of a full battery the plan has here. */
@@ -97,7 +91,7 @@ export class Battery {
     else if (job === 'close') deploy = !late && charge > (this.usable ? Math.max(spec.least, Math.min(FIGHTS, on.theirs)) : CLOSE_UP) * last;
     else if (job === 'follow') deploy = !late && charge > holds * last;
     else if (this.debt > 0 || !plan) deploy = charge > (planned - this.debt) * last;
-    else deploy = deployNow(plan, on.s, car.state.soc, P.rechargePerLap - car.state.lapRecharge, false) || charge > planned * last;
+    else deploy = this.power.now(plan, on.s, car.state.soc, P.rechargePerLap - car.state.lapRecharge, false) || charge > planned * last;
     if (job && on.throttle < FLAT_OUT) deploy = false; // the tyres are the limit there: it would only be burnt
     const boost = (job === 'attack' || job === 'chase' || (job === 'follow' && on.near)) && on.throttle > FLAT_OUT && deploy;
     this.boosting = boost && car.state.mgukPower > SHOWS;

@@ -31,7 +31,7 @@ import { DEFAULT_TIME, TIMES_OF_DAY, loadTimeOfDay, saveTimeOfDay, timeOfDayDate
 import { setOrigin } from './atmosphere';
 import { FLAGS, trackHref, trackLinks, trackPicker, type TrackPicker } from './flags';
 import { ACTIVE_TRACKS, DEFAULT_TRACK, activeTrack, trackInfo } from '../track/registry';
-import { SUPERCLIP_KW, centrelinePath, deployNow, deployWhileSaving, inZones, planEnergy, type EnergyMode, type EnergyPlan } from '@fz/sim/strategy';
+import { SUPERCLIP_KW, centrelinePath, Deployer, deployWhileSaving, inZones, planEnergy, type EnergyMode, type EnergyPlan } from '@fz/sim/strategy';
 import { ENERGY_CHOICES, ENERGY_MODES, defaultEnergy, type EnergyChoice } from './energyModes';
 import { CommunityError, DRAFT_ID, community, communityUrl, isCommunityMap, loadCommunity, mapParam, racelineOf } from '../track/community';
 import { startBefore } from '@fz/sim/track/load';
@@ -1005,6 +1005,7 @@ const PLAN_MODES: EnergyMode[] = ['qualifying', 'race'];
 let planWorker: Worker | null | undefined;
 let planReq = 0;
 const planning = new Map<EnergyMode, Promise<void>>();
+const deployer = new Deployer();
 const currentMode = (): EnergyMode => ENERGY_MODES[strategy.energy] ?? 'qualifying';
 function planInline(mode: EnergyMode) {
   const { x, z } = track!.ground.data;
@@ -1253,7 +1254,7 @@ function tick(now: number) {
       const outLap = !timer || timer.lap === 0;
       const harvestLeft = params.powertrain.rechargePerLap - car.state.lapRecharge;
       zone.deploy = saving ? deployWhileSaving(plan, here.s, car.state.soc, harvestLeft, params.powertrain.esCapacity)
-        : always || deployNow(plan, here.s, car.state.soc, harvestLeft, outLap);
+        : always || deployer.now(plan, here.s, car.state.soc, harvestLeft, outLap, mp?.lastLap);
       zone.clip = !always && !mp?.fighting && inZones(plan.clipZones, here.s, plan.length) && car.forwardSpeed * 3.6 > plan.clipKmh ? SUPERCLIP_KW : 0;
     }
   }

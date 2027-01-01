@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { maxLatAccel } from './calibration/qss';
 import { car2026 } from './params';
-import { centrelinePath, deployNow, deployWhileSaving, energySurplus, inZones, planEnergy, segmentTrack } from './strategy';
+import { centrelinePath, Deployer, deployNow, deployWhileSaving, energySurplus, inZones, planEnergy, plannedSpend, raceSpendAhead, segmentTrack } from './strategy';
 import type { TrackData } from './track/data';
 import { startBefore } from './track/load';
 import { racingLine } from './track/racingLine';
@@ -53,14 +53,48 @@ describe('lap strategy', () => {
     expect(energySurplus(plan, 300, cap / 2, 0)).toBeLessThan(energySurplus(plan, 300, cap / 2, 5e6));
   });
 
-  it('in a race, planned windows wait once the store is far behind the plan; in qualifying they never do', () => {
-    const cap = car2026().powertrain.esCapacity, race = planEnergy(car2026(), path, 'race');
-    const planned = (p: typeof race, s: number) => -energySurplus(p, s, 0, 5e6); // J the plan has in the store there
-    const s = race.deployZones[0][0] + 50, q = plan.deployZones[0][0] + 50;
-    expect(deployNow(race, s, planned(race, s) - 0.5e6, 5e6, false)).toBe(true);
-    expect(deployNow(race, s, planned(race, s) - 1.1e6, 5e6, false)).toBe(false);
-    expect(planned(plan, q)).toBeGreaterThan(0.3 * cap);
-    expect(deployNow(plan, q, 0.01 * cap, 5e6, false)).toBe(true);
+  describe('in a race', () => {
+    const cap = car2026().powertrain.esCapacity, race = planEnergy(car2026(), path, 'race'), [a, b] = race.deployZones[race.deployZones.length - 1];
+    const len = (b - a + race.length) % race.length, held = -energySurplus(race, a, 0, 5e6); // J the plan has in the store there
+    /** Drives the window from this charge: how long it deploys (m), the switches on the way, and J spent. */
+    const drive = (soc0: number, last = false) => {
+      const power = new Deployer(), on: boolean[] = [];
+      let soc = soc0;
+      for (let x = 0; x < len; x += 1) {
+        on.push(power.now(race, a + x, soc, 5e6, false, last));
+        if (on[on.length - 1]) soc -= plannedSpend(race, a + x, 1);
+      }
+      return { on, metres: on.filter(Boolean).length, switches: on.filter((v, i) => i > 0 && v !== on[i - 1]).length, spent: soc0 - soc };
+    };
+
+    it('a window is cut to what the store can pay for, from its far end, without flickering', () => {
+      expect(drive(held).metres).toBeGreaterThan(0.95 * len);
+      let before = len + 1;
+      for (const behind of [0.3e6, 0.6e6, 0.9e6]) {
+        const d = drive(held - behind);
+        expect(d.on[0], 'power out of the corner').toBe(true);
+        expect(d.switches).toBe(1);
+        expect(d.metres).toBeLessThan(before);
+        before = d.metres;
+      }
+      expect(drive(0.3e6).metres).toBe(0); // the last of it is kept for the boost
+    });
+
+    it('the last lap has nothing to save for', () => {
+      expect(drive(held - 0.9e6, true).metres).toBeGreaterThan(drive(held - 0.9e6).metres + 0.2 * len);
+    });
+
+    it('what it will spend is known to others', () => {
+      for (const soc of [held, held - 0.6e6, 0.3e6]) expect(Math.abs(raceSpendAhead(race, a, len, soc, 5e6) - drive(soc).spent)).toBeLessThan(0.1e6);
+      expect(raceSpendAhead(race, b + 1, 20, held, 5e6)).toBe(0); // no window there
+    });
+
+    it('a qualifying lap spends on, however far behind', () => {
+      const q = plan.deployZones[0][0] + 50;
+      expect(energySurplus(plan, q, 0.01 * cap, 5e6)).toBeLessThan(-0.3 * cap);
+      expect(new Deployer().now(plan, q, 0.01 * cap, 5e6, false)).toBe(true);
+      expect(deployNow(plan, q, 0.01 * cap, 5e6, false)).toBe(true);
+    });
   });
 
   it('while saving, spends only charge the rest of the lap puts back', () => {
