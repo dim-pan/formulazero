@@ -4,7 +4,9 @@ import { publicOrigin } from '../patch';
 import { viewHeight, viewWidth } from '../viewSize';
 import type { Banners } from '../banners';
 import type * as THREE from 'three';
-import type { CarState } from '@fz/sim/car';
+import type { Car, CarState } from '@fz/sim/car';
+import { Wake } from '@fz/sim/race/wake';
+import { TowMeter } from '../towMeter';
 import type { CarParams } from '@fz/sim/params';
 import { SendPacer, snapshotOf } from '@fz/net/uplink';
 import type { OtherCar } from '@fz/sim/contact';
@@ -53,6 +55,8 @@ export interface MpSessionOptions {
   lobby: Lobby;
   scene: THREE.Scene;
   params: CarParams;
+  /** Our own car. */
+  car: Car;
   hud: HTMLElement;
   banners: Banners;
   onLeave: () => void;
@@ -83,6 +87,9 @@ export class MpSession {
   private col: HTMLElement;
   private badge: HTMLElement;
   private copiedAt = 0;
+  private wake: Wake;
+  private meter: TowMeter;
+  private towShown = false;
   private pacer = new SendPacer();
   private respawned = false;
   private placed: number | null = null;
@@ -112,6 +119,8 @@ export class MpSession {
   private finished: { goAt: number | null; at: number; on: boolean } | null = null;
 
   constructor(private o: MpSessionOptions) {
+    this.wake = new Wake(o.car);
+    this.meter = new TowMeter(o.hud);
     this.remotes = new RemoteCars(o.scene, o.params, o.hud, o.ground);
     this.client = o.lobby.client;
     this.race = o.lobby.race;
@@ -269,6 +278,22 @@ export class MpSession {
   /** The cars our car can hit this frame, or null when contact is off or our car is a ghost. */
   contactCars(): OtherCar[] | null { return this.contact && !this.ghost ? this.remotes.contactCars : null; }
 
+  /** One physics step, after our car's own: its slipstream. */
+  step(dt: number, _wall: number): void { this.wake.step(dt); }
+
+  /** In a slipstream, or still quicker from one: our car does not recharge with the foot down now (main.ts). */
+  get fighting(): boolean { return this.wake.fighting; }
+
+  /** Whose slipstream we can be in: racers still running, while we race and are no ghost. */
+  private drawTow(): void {
+    const r = this.client.race, done = (slot: number) => !r!.racers.includes(slot) || r!.standings.some((s) => s.slot === slot && (s.finished || s.dnf));
+    if (!r || r.phase !== 'racing' || this.holdCar || this.ownStanding()?.finished) this.wake.clear();
+    else this.wake.look(this.ghost ? [] : this.remotes.wakeCars.filter((c) => !done(c.slot)));
+    const { share, gain } = this.wake;
+    this.towShown = this.towShown ? share > 0.03 || gain > 1 : share > 0.06; // it does not blink at the edge of one
+    this.meter.draw(this.towShown, share, gain);
+  }
+
   /**
    * Once a frame: send our car at the send rate and move the others. `wrongWay`: driving against the lap.
    * `frameAt`: this frame's timestamp (others are drawn exactly at it, as our own car is); `stateAt`: the moment our
@@ -294,6 +319,7 @@ export class MpSession {
       this.respawned = false;
     }
     this.remotes.update(this.client, camera, viewWidth(), viewHeight(), this.contact, frameAt);
+    this.drawTow();
     const phase = this.phase;
     const r = this.client.race;
     if (phase === 'countdown' && this.lastPhase !== 'countdown' && this.racing) { this.o.onGrid(); this.gridDue = 3; }
@@ -405,6 +431,7 @@ export class MpSession {
   dispose(): void {
     this.client.close();
     this.remotes.dispose();
+    this.meter.dispose();
     this.race.dispose();
     this.col.remove();
     this.watchEl.remove();

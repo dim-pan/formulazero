@@ -37,6 +37,8 @@ export class RemoteCars {
   private solid: OtherCar[] = [];
   /** Cars drawn solid this frame, touchable or not (a respawned player stays a ghost until clear of these). */
   private present: OtherCar[] = [];
+  /** Cars that leave a slipstream, in rooms without contact too. */
+  private wakes: (OtherCar & { slot: number })[] = [];
   private map: { slot: number; name: string; x: number; z: number; color: string }[] = [];
 
   /**
@@ -52,6 +54,7 @@ export class RemoteCars {
     const synced = mp.clock.synced;
     this.solid = [];
     this.present = [];
+    this.wakes = [];
     this.map = [];
     const seen = new Set<number>();
     for (const r of mp.roster) {
@@ -65,7 +68,7 @@ export class RemoteCars {
       const hidden = silent(feed, local);
       car.view.group.visible = !hidden;
       if (hidden) { car.tag.style.display = 'none'; continue; }
-      const { pose, pos, ghost, touchable } = car.track.place(feed, got, local, present);
+      const { pose, pos, ghost, away, touchable } = car.track.place(feed, got, local, present);
       this.setGhost(car, ghost && present);
       toCarState(sample, car.state, t / 1000);
       car.state.pos = pos;
@@ -74,6 +77,7 @@ export class RemoteCars {
       const other = { pos: { ...car.state.pos }, rot: { ...pose.rot }, vel: { ...pose.vel } };
       if (!ghost) this.present.push(other);
       if (touchable) this.solid.push(other);
+      if (!away) this.wakes.push({ ...other, slot: r.slot });
       this.map.push({ slot: r.slot, name: r.name, x: pose.pos.x, z: pose.pos.z, color: slotColor(r.slot) });
       const debug = NET_DEBUG ? ` · ${feed.source} sw${feed.switches} · fix ${car.track.smoother.lastCorrection.toFixed(2)} m · +${Math.round(sample.extrapolatedMs)} ms` : '';
       this.placeTag(car, r.name + debug, slotColor(r.slot), sample.stale, camera, width, height);
@@ -86,6 +90,9 @@ export class RemoteCars {
 
   /** Remote cars drawn solid (not ghosted), whether or not touchable this frame. */
   get solidCars(): OtherCar[] { return this.present; }
+
+  /** Remote cars to slipstream: on track and up to date, contact or not. */
+  get wakeCars(): readonly (OtherCar & { slot: number })[] { return this.wakes; }
 
   /** Other players for the minimap, as drawn this frame. */
   get mapCars() { return this.map; }

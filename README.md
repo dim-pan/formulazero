@@ -9,7 +9,7 @@ Drive a 2026-spec hybrid open-wheel race car in your browser, on real circuit la
 - **Physics:** a 2 kHz simulation in plain TypeScript with load transfer, Pacejka tyres, active aero, tyre heat and hybrid
   energy, checked against published figures ([results](reports/physics.md), [sources](docs/calibration.md)).
 - **Tracks:** eight circuits built from open map, elevation and satellite data ([how](docs/adding-a-track.md)).
-- **Modes:** time trial with ghosts (other players' and your own best lap), races against 2 or 4 computer rivals (three difficulties, with a slipstream), a daily challenge, and multiplayer races for up to 8.
+- **Modes:** time trial with ghosts (other players' and your own best lap), races against 2 or 4 computer rivals (three difficulties, with a slipstream), a daily challenge, and multiplayer races for up to 8 (with the slipstream too).
 - **Controls:** keyboard, gamepad, wheel, touch, or a phone as the steering wheel.
 - **Make your own track** by describing it to a coding agent: see the [creator kit](creator-kit/README.md).
 

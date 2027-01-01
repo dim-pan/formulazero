@@ -14,7 +14,7 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   (`botRace.ts`; `rider.ts` drives a rival, `hunt.ts` decides who attacks, `pack.ts` keeps them near the player, `levels.ts` holds the balance
   numbers) and drawn by `apps/web/src/game/bots/`, which stands in for the multiplayer session in `main.ts` (`mp`, `bots`). Rivals have the player's
   own car and physics. The slipstream (`tow.ts`) is about twice the real thing on purpose, and is applied outside `Car.step`: it exists in these
-  races only, so laps that count are driven without it. Q holds it on straights (`follower.ts`): it only steers, and gives the wheel back before
+  races and online ones (`wake.ts`: each game works out its own car's), so laps that count are driven without it. Q holds it on straights (`follower.ts`): it only steers, and gives the wheel back before
   every turn. After changing grip or braking, run the tests in `race/`.
 - `packages/net/` (`@fz/net`) - multiplayer wire protocol, clock sync and remote-car interpolation. Same
   headless rules as the sim; shared by the game and the server.

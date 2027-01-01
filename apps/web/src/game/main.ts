@@ -1252,7 +1252,7 @@ function tick(now: number) {
       const harvestLeft = params.powertrain.rechargePerLap - car.state.lapRecharge;
       zone.deploy = saving ? deployWhileSaving(plan, here.s, car.state.soc, harvestLeft, params.powertrain.esCapacity)
         : always || deployNow(plan, here.s, car.state.soc, harvestLeft, outLap);
-      zone.clip = !always && !bots?.fighting && inZones(plan.clipZones, here.s, plan.length) && car.forwardSpeed * 3.6 > plan.clipKmh ? SUPERCLIP_KW : 0;
+      zone.clip = !always && !mp?.fighting && inZones(plan.clipZones, here.s, plan.length) && car.forwardSpeed * 3.6 > plan.clipKmh ? SUPERCLIP_KW : 0;
     }
   }
   frameStage.now = 'physics';
@@ -1299,7 +1299,7 @@ function tick(now: number) {
       if (collideCars(car, others) > 0) carHitAt = car.state.time;
       for (const o of others) { o.pos.x += o.vel.x * DT; o.pos.y += o.vel.y * DT; o.pos.z += o.vel.z * DT; }
     }
-    bots?.step(DT, hit);
+    mp?.step(DT, hit);
     shiftUp = shiftDown = false;
     telemetry.sample(car.state, DT);
     const lastSnap = snaps[snaps.length - 1];
@@ -1353,7 +1353,7 @@ function tick(now: number) {
     if (timer.lap !== lapBefore && !mp) barrier.reset(); // still leaning over the line counts against the new lap too
     if (timer.lap !== lapBefore) car.newLap(); // per-lap harvest allowance resets at the line
     if (timer.lapsDone > lapsHandled) {
-      if (!trailerMode && !bots) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests, nor are races with a slipstream
+      if (!trailerMode && !mp) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests, nor are races: they have a slipstream
       lapsHandled = timer.lapsDone;
       const lapGhost = ghostRec.cut(timer.lastCompleted - timer.lastLap!, timer.lastCompleted, timer.length,
         { track: mapId, simVersion: SIM_VERSION, lapMs: Math.round(timer.lastLap! * 1000) });
@@ -1696,7 +1696,7 @@ async function startMultiplayer(lobby: Lobby): Promise<void> {
   history.replaceState(null, '', u);
   lobby.race.sound = (kind) => audio.startTone(kind);
   mp = new MpSession({
-    lobby, scene: world.scene, params, hud: document.getElementById('hud')!, banners, ground: track?.ground,
+    lobby, car, scene: world.scene, params, hud: document.getElementById('hud')!, banners, ground: track?.ground,
     onGrid: () => { if (gridSlot !== null) toGridBox(); },
     onLeave: () => { u.searchParams.delete('room'); location.href = u.toString(); },
     onSlot: (slot) => { gridSlot = slot; view.setLivery(liveryForSlot(slot)); minimap?.setColor(slotColor(slot)); toGridBox(); placed(); },

@@ -32,6 +32,8 @@ export interface Placed {
   pos: Vec3;
   /** Passes through us (no contact) and drawn see-through: stale, ghosted by its sender, or contact off (`present` false). */
   ghost: boolean;
+  /** The same whether or not contact is on: stale, or ghosted by its sender. */
+  away: boolean;
   /** Can be hit this frame: not a ghost and its position trusted (see ContactTrust); drawn solid either way. */
   touchable: boolean;
 }
@@ -62,9 +64,9 @@ export class RemoteTrack {
     this.lastNewest = newest;
     const pose = this.smoother.update(sample, local, before);
     if (sample.flags & CarFlag.Ghost || local - feed.arrived > STALE_MS) this.ghostUntil = local + GHOST_HOLD_MS;
-    const ghost = !present || local < this.ghostUntil;
+    const away = local < this.ghostUntil, ghost = !present || away;
     const touchable = this.trust.update(local, fresh, this.smoother.lastCorrection, sample.stale) && !ghost;
-    return { pose, pos: this.onRoad(pose.pos, newest), ghost, touchable };
+    return { pose, pos: this.onRoad(pose.pos, newest), ghost, away, touchable };
   }
 
   /** Same height above the road as in the car's latest update, at the drawn position: no floating over crests. */
