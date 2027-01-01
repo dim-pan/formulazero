@@ -13,9 +13,9 @@ const KEYS_EN: [string, string, string][] = [
   ['Throttle', 'W / ↑', 'RT'], ['Brake (hold when stopped to reverse)', 'S / ↓', 'LT'], ['Steer', 'A D / ← →', 'Left stick'],
   ['Shift up / down', 'Space / Shift', 'RB / LB'], ['Overtake boost', 'M or E', 'A'], ['Aero mode: auto, straight, corner', 'F', 'X'],
   ['Change camera', 'C', 'Y'], ['Look back', 'B', 'R3'], ['Rewind 3 s (invalidates the lap)', 'X', 'View'], ['Restart from the grid', 'R', 'Start'],
-  ['Leaderboard', 'L', ''], ['Setup panel: car, assists, energy strategy', 'G', ''], ['All controls', 'H', ''],
+  ['Leaderboard', 'L', ''], ['Compare: race your own best lap (time trial)', 'V', ''], ['Setup panel: car, assists, energy strategy', 'G', ''], ['All controls', 'H', ''],
 ];
-const labels = (names: string[]) => KEYS_EN.map(([, k, p], i) => [names[i], k, p === 'Left stick' ? names[13] : p] as [string, string, string]);
+const labels = (names: string[]) => KEYS_EN.map(([, k, p], i) => [names[i], k, p === 'Left stick' ? names[KEYS_EN.length] : p] as [string, string, string]);
 
 export const HOW_TO: Record<Lang, HowTo> = {
   en: {
@@ -29,6 +29,7 @@ export const HOW_TO: Record<Lang, HowTo> = {
       'Hold throttle to launch. The gearbox is automatic by default; turn it off in the setup panel (G) to shift yourself.',
       'Cross the line to start a timed lap. Your best valid lap goes on the <a href="/leaderboard/">leaderboard</a>.',
       'Pick a ghost from the leaderboard to race against another driver\'s lap.',
+      'Your own best lap drives with you as a see-through car. Turn it off and on with <b>Compare</b> (V).',
     ],
     controlsH: 'Controls', cols: ['Action', 'Keyboard', 'Controller'], keys: KEYS_EN,
     controlsNote: 'Defaults shown. You can rebind everything in the game. Mouse steering, racing wheels and touch controls are supported too.',
@@ -68,10 +69,11 @@ export const HOW_TO: Record<Lang, HowTo> = {
       '按住油门起步。默认是自动变速箱；在设置面板（G）中关闭后可手动换挡。',
       '冲过起终点线开始计时圈。你的最佳有效圈速会进入<a href="/leaderboard/">排行榜</a>。',
       '在排行榜中选择一个幽灵车，与其他车手的圈速同场竞技。',
+      '你自己的最佳单圈会以半透明赛车与你同场。用 <b>Compare</b>（对比，V 键）开关。',
     ],
     controlsH: '操作', cols: ['动作', '键盘', '手柄'],
     keys: labels(['油门', '刹车（停车时按住可倒车）', '转向', '升挡 / 降挡', '超车加速', '空气动力模式：自动、直道、弯道',
-      '切换视角', '向后看', '倒回 3 秒（本圈作废）', '从发车格重新开始', '排行榜', '设置面板：赛车、辅助、能量策略', '全部操作', '左摇杆']),
+      '切换视角', '向后看', '倒回 3 秒（本圈作废）', '从发车格重新开始', '排行榜', '对比：与自己的最佳单圈比赛（计时赛）', '设置面板：赛车、辅助、能量策略', '全部操作', '左摇杆']),
     controlsNote: '以上为默认按键，所有按键都可在游戏中重新设置。也支持鼠标转向、赛车方向盘和触屏操作。',
     energyH: '能量策略',
     energyIntro: '赛车的电机能提供大量动力，但电池容量很小。刹车时充电，在直道上放电。在设置面板（G）中选择策略：',
