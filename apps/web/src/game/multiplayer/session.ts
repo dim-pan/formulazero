@@ -288,6 +288,12 @@ export class MpSession {
   /** In a slipstream, or still quicker from one: our car does not recharge with the foot down now (main.ts). */
   get fighting(): boolean { return this.wake.fighting; }
 
+  /** Nothing to save the battery for after this lap. */
+  get lastLap(): boolean {
+    const r = this.client.race;
+    return !!r && r.phase === 'racing' && this.racing && (this.ownStanding()?.laps ?? 0) >= r.laps - 1;
+  }
+
   /** Whose slipstream we can be in: racers still running, while we race and are no ghost. */
   private drawTow(): void {
     const r = this.client.race, done = (slot: number) => !r!.racers.includes(slot) || r!.standings.some((s) => s.slot === slot && (s.finished || s.dnf));

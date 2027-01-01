@@ -54,7 +54,67 @@ export function energySurplus(plan: EnergyPlan, s: number, soc: number, lapHarve
 
 /** Deploy now: in a planned window (not before the first crossing, they belong to the previous lap) or on surplus. */
 export function deployNow(plan: EnergyPlan, s: number, soc: number, lapHarvestLeft: number, outLap: boolean): boolean {
-  return (!outLap && inZones(plan.deployZones, s, plan.length)) || energySurplus(plan, s, soc, lapHarvestLeft, outLap) > 0;
+  return energySurplus(plan, s, soc, lapHarvestLeft, outLap) > 0 || (!outLap && inZones(plan.deployZones, s, plan.length));
+}
+
+const RESERVE = 0.2e6; // J kept in the store at the end of a qualifying lap, and of a race
+const RACE_GIVE = 2e6; // J behind the plan at which a race window gives up all its power (estimate, from simulated laps)
+const RACE_KEEPS = 0.4e6; // J a race window leaves in the store, for the boost (estimate)
+
+/** J the plan spends over the next `to` m. */
+export function plannedSpend(plan: EnergyPlan, s: number, to: number): number {
+  const d = plan.deployAhead, at = (x: number) => d[Math.floor((((x % plan.length) + plan.length) % plan.length) / plan.step) % d.length];
+  const a = at(s), b = at(s + to);
+  return a >= b ? a - b : a + d[0] - b;
+}
+
+const RACE_SPARE = 0.25e6; // J over the plan from which a race car spends it: down to the plan in one go, not in flickers (estimate)
+
+/** J a race car with this charge spends of `planned` J in a window: real laps recover less than the model, so behind the plan it spends less. */
+export function raceSpend(planned: number, soc: number, surplus: number, keeps = RACE_KEEPS): number {
+  return Math.max(0, Math.min(planned * (1 - Math.max(0, -surplus) / RACE_GIVE), soc - keeps));
+}
+
+/** J a race car will spend over the next `to` m: its windows there, less what it cuts from their far end. */
+export function raceSpendAhead(plan: EnergyPlan, s: number, to: number, soc: number, lapHarvestLeft: number, lastLap = false): number {
+  const surplus = energySurplus(plan, s, soc, lapHarvestLeft) + (lastLap ? plan.endSoc - RESERVE : 0), L = plan.length;
+  let sum = 0;
+  for (const [a, b] of plan.deployZones) {
+    const inside = inZones([[a, b]], s, L), from = inside ? s : a;
+    if (!inside && (((a - s) % L) + L) % L >= to) continue;
+    const whole = plannedSpend(plan, a, (b - a + L) % L);
+    sum += Math.max(0, plannedSpend(plan, from, (b - from + L) % L) - (whole - raceSpend(whole, Infinity, surplus)));
+  }
+  return Math.min(sum, Math.max(0, soc - (lastLap ? RESERVE : RACE_KEEPS)));
+}
+
+/** When a car deploys on its plan. Race windows are cut to what the store can pay for, once, on the way in, and from their far end:
+ *  power is worth the most out of the corner. */
+export class Deployer {
+  private window = -1;
+  private cutAt = 0; // m into the window where its power ends
+  private spare = false; // spending what it has over the plan
+  private plan: EnergyPlan | null = null;
+
+  /** `lastLap`: nothing to save for after this one. */
+  now(plan: EnergyPlan, s: number, soc: number, lapHarvestLeft: number, outLap: boolean, lastLap = false): boolean {
+    if (plan !== this.plan) { this.plan = plan; this.window = -1; this.spare = false; }
+    const repeats = plan.endSoc >= plan.startSoc; // the race plan; a qualifying lap spends everything
+    if (!repeats) return deployNow(plan, s, soc, lapHarvestLeft, outLap);
+    const surplus = energySurplus(plan, s, soc, lapHarvestLeft, outLap) + (lastLap && !outLap ? plan.endSoc - RESERVE : 0);
+    this.spare = this.spare ? surplus > 0 && soc > RESERVE : surplus > RACE_SPARE && soc > RACE_KEEPS;
+    const w = outLap ? -1 : plan.deployZones.findIndex((z) => inZones([z], s, plan.length));
+    if (w < 0) { this.window = -1; return this.spare; }
+    const [a, b] = plan.deployZones[w], within = (x: number) => (((x - a) % plan.length) + plan.length) % plan.length, here = within(s);
+    if (w !== this.window) {
+      this.window = w;
+      const planned = plannedSpend(plan, s, within(b) - here), spend = raceSpend(planned, soc, surplus, lastLap ? RESERVE : RACE_KEEPS);
+      this.cutAt = spend < planned ? here : within(b);
+      while (this.cutAt < within(b) && plannedSpend(plan, s, this.cutAt - here) < spend) this.cutAt += plan.step;
+    }
+    if (soc < RESERVE) this.cutAt = Math.min(this.cutAt, here); // spent faster than planned: no more in this one
+    return here < this.cutAt;
+  }
 }
 
 /** Share of the planned harvest a saving lap counts on: real laps recover less than the model (estimate, from simulated laps). */
@@ -133,7 +193,6 @@ export function segmentTrack(path: Path): Segment[] {
 }
 
 export type EnergyMode = 'qualifying' | 'race';
-const RESERVE = 0.2e6; // J kept in the store at the end of a qualifying lap
 
 /**
  * Plans straight-mode zones and MGU-K deployment for one lap.
