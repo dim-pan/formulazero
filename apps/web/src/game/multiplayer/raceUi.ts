@@ -6,8 +6,8 @@ import { copyText } from '../copyLink';
 import type { MpClient, MpStatus } from './client';
 import type { MpTracker } from './tracker';
 import { slotColor } from '../car/liveries';
-import { ACTIVE_TRACKS } from '../../track/registry';
-import { FLAGS } from '../flags';
+import { MENU_TRACKS } from '../../track/registry';
+import { FLAGS, newPill } from '../flags';
 import { ICONS } from '../icons';
 import { GUEST_NUDGE, PLACEMENT } from '../ratingCopy';
 import { tr } from '../i18n';
@@ -370,7 +370,7 @@ export class RaceUi {
     const off = r.locked ? 'disabled ' : '';
     return `
         <div class="race-label">${r.locked ? 'TRACK &middot; LOCKED' : 'VOTE TRACK'}</div>
-        <div class="race-vote${r.locked ? ' locked' : ''}">${ACTIVE_TRACKS.map((t) => `<button ${off}data-vote-track="${t.id}" class="${cls(t.id === myTrack, winTrack.includes(t.id))}">${FLAGS[t.country]}${esc(t.name)}${pill(tracks.get(t.id))}</button>`).join('')}</div>
+        <div class="race-vote${r.locked ? ' locked' : ''}">${MENU_TRACKS.map((t) => `<button ${off}data-vote-track="${t.id}" class="${cls(t.id === myTrack, winTrack.includes(t.id))}">${FLAGS[t.country]}${esc(t.name)}${newPill(t)}${pill(tracks.get(t.id))}</button>`).join('')}</div>
         <div class="race-label">${r.locked ? 'LAPS &middot; LOCKED' : 'VOTE LAPS'}</div>
         <div class="race-vote${r.locked ? ' locked' : ''}">${RACE_LAPS.map((l) => `<button ${off}data-vote-laps="${l}" class="${cls(l === myLaps, winLaps.includes(l))}">${l}${pill(laps.get(l))}</button>`).join('')}</div>
         ${!r.locked && (winTrack.length > 1 || winLaps.length > 1) ? '<div class="race-tie">Tied votes are decided at random when the votes lock.</div>' : ''}`;

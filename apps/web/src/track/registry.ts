@@ -29,6 +29,8 @@ export interface TrackInfo {
   name: string;
   /** Work in progress: opens by its address only, never listed (VITE_TRACKS can list it). */
   preview?: true;
+  /** Recently added: marked NEW and listed first wherever you pick a track. Take it off once it is not. */
+  isNew?: true;
   country: Country;
   /** Licence credits for the circuit data, shown in the corner. */
   credits: string;
@@ -191,6 +193,7 @@ export const TRACKS: readonly TrackInfo[] = [
   {
     id: 'port-azur',
     name: 'Port Azur',
+    isNew: true,
     country: 'mc',
     credits: 'Map data © OpenStreetMap contributors · Elevation and imagery: © IGN, Licence Ouverte 2.0',
     raceDay: { date: '2026-06-07', utcOffset: 2 }, // CEST; sunrise ~05:48, sunset ~21:08 (estimates)
@@ -223,6 +226,8 @@ export const ACTIVE_TRACKS: readonly TrackInfo[] = (() => {
   const on = listed ? TRACKS.filter((t) => listed.includes(t.id)) : TRACKS.filter((t) => !t.preview);
   return on.length ? on : TRACKS.slice(0, 1);
 })();
+/** The same, as track pickers list them: new ones first. */
+export const MENU_TRACKS: readonly TrackInfo[] = [...ACTIVE_TRACKS.filter((t) => t.isNew), ...ACTIVE_TRACKS.filter((t) => !t.isNew)];
 export const DEFAULT_TRACK = ACTIVE_TRACKS[0];
 /** An active track by id or old id, or null (a disabled or unknown id). */
 export const activeTrack = (id: string | null | undefined): TrackInfo | null => {

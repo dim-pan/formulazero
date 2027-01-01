@@ -1,7 +1,7 @@
 // Home screen, shown before anything heavy loads. Tabs: Home (pick a mode, then a track), Leaderboard and Settings; the player's name opens their Profile.
 // Mouse, keyboard (arrows / Enter / Esc) and controller (D-pad or stick, A, B) all work.
 import { ROOM_CODE_RE } from '@fz/net/messages';
-import { ACTIVE_TRACKS, DEFAULT_TRACK, activeTrack, trackInfo, type TrackInfo } from '../track/registry';
+import { ACTIVE_TRACKS, DEFAULT_TRACK, MENU_TRACKS, activeTrack, trackInfo, type TrackInfo } from '../track/registry';
 import { HELP, HELP_TOUCH, rowKeys } from './controlsHelp';
 import { binds } from './bindings';
 import { KeybindsModal } from './keybinds';
@@ -10,7 +10,7 @@ import { padWoken } from './controls';
 import { DISCORD_INVITE, DISCORD_LOGO } from './discord';
 import { GITHUB_LOGO, GITHUB_REPO } from './github';
 import { MULTIPLAYER, PATCH, PATCH_LINK, PATCH_LINK_HINT, SITE_ORIGIN } from './features';
-import { FLAGS } from './flags';
+import { FLAGS, NEW_PILL, newPill } from './flags';
 import { TIERS, fullScale, graphics, graphicsTier, presetFor, saveGraphics } from './graphics';
 import { esc } from './html';
 import { PLACEMENT, RATE_RULES, rateSteps } from './ratingCopy';
@@ -179,16 +179,16 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
             <span class="home-chip">Choose track</span>
           </button>
           <button class="home-tile home-race-tile" data-act="race" style="--tile:${TILE_COLOR.race}">${img('race')}
-            <div class="home-tile-head"><b>Race<i class="home-new">New</i></b><span>2 or 4 computer rivals</span></div>
+            <div class="home-tile-head"><b>Race${NEW_PILL}</b><span>2 or 4 computer rivals</span></div>
             <span class="home-chip">Set up race</span>
           </button>
           ${daily ? `<button class="home-tile home-daily" data-act="daily" style="--tile:${TILE_COLOR.daily}">${img('daily-challenge')}
-            <div class="home-tile-head"><b>Daily challenge<i class="home-new">New</i></b><span>${dailyName} &middot; ${daily.time}</span></div>
+            <div class="home-tile-head"><b>Daily challenge</b><span>${dailyName} &middot; ${daily.time}</span></div>
             <span class="home-chip">Ends in <i class="home-daily-ends">${endsIn(daily.day)}</i></span>
           </button>` : soon('daily', 'daily-challenge', 'Daily challenge', 'A new target every day &middot; earn the trophy', '', true)}
           ${soon('career', 'career', 'Career', "Build a driver's career, race by race", '', true)}
           ${MULTIPLAYER ? `<button class="home-tile home-wide" data-act="mp" style="--tile:${TILE_COLOR.multiplayer}">${img('multiplayer')}
-            <div class="home-tile-head"><b>Multiplayer<i class="home-new">New</i><i class="home-new home-ranked">Ranked</i></b><span>Quick play &middot; race your friends</span></div>
+            <div class="home-tile-head"><b>Multiplayer${NEW_PILL}<i class="new-pill home-ranked">Ranked</i></b><span>Quick play &middot; race your friends</span></div>
             <div class="home-mp-go"><span class="home-chip">Quick play</span><span class="home-waiting" hidden><i></i><b></b></span></div>
           </button>` : soon('multiplayer', 'multiplayer', 'Multiplayer', 'Race your friends &middot; live rooms', 'home-wide', true)}
         </section>
@@ -197,8 +197,8 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
             <div class="home-switch-row" role="tablist" aria-label="Tracks"><button type="button" class="home-pill on" data-tracks="ours">Circuits</button><button type="button" class="home-pill" data-tracks="community">Community<b class="home-count home-com-badge" hidden></b></button></div></div>
           <div class="home-tracks" role="list">
             <button type="button" class="home-tile home-track home-com-card" data-tracks="community" role="listitem">
-              <div class="home-tile-head"><b>Community</b><span class="home-len">Tracks made by players</span><i class="home-new">New</i></div><span class="home-chip">Browse</span></button>
-            ${ACTIVE_TRACKS.map(trackCard).join('')}</div>
+              <div class="home-tile-head"><b>Community</b><span class="home-len">Tracks made by players</span>${NEW_PILL}</div><span class="home-chip">Browse</span></button>
+            ${MENU_TRACKS.map(trackCard).join('')}</div>
           ${COMMUNITY_VIEW}
         </section>
         <section class="home-view home-mp" data-view="race">
@@ -206,8 +206,8 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
           <div class="home-mp-cards">
             <div class="home-card">
               <h3>Track</h3>
-              <div class="home-mp-tracks" role="radiogroup" aria-label="Track">${ACTIVE_TRACKS.map((t) =>
-                `<button class="home-mp-track" role="radio" data-mp-track="${t.id}">${FLAGS[t.country]}${t.name}</button>`).join('')}</div>
+              <div class="home-mp-tracks" role="radiogroup" aria-label="Track">${MENU_TRACKS.map((t) =>
+                `<button class="home-mp-track" role="radio" data-mp-track="${t.id}">${FLAGS[t.country]}${t.name}${newPill(t)}</button>`).join('')}</div>
               <h3>Laps</h3>
               <div class="home-race-opts" role="radiogroup" aria-label="Laps">${BOT_LAPS.map((n) => `<button type="button" class="home-pill" role="radio" data-race-laps="${n}">${n}</button>`).join('')}</div>
             </div>
@@ -232,8 +232,8 @@ export function homeScreen(initialTrack: string, invited: string | null = null):
             </div>
             <div class="home-card home-mp-small">
               <h3>Create a race</h3>
-              <div class="home-mp-tracks" role="radiogroup" aria-label="Track">${ACTIVE_TRACKS.map((t) =>
-                `<button class="home-mp-track" role="radio" data-mp-track="${t.id}">${FLAGS[t.country]}${t.name}</button>`).join('')}</div>
+              <div class="home-mp-tracks" role="radiogroup" aria-label="Track">${MENU_TRACKS.map((t) =>
+                `<button class="home-mp-track" role="radio" data-mp-track="${t.id}">${FLAGS[t.country]}${t.name}${newPill(t)}</button>`).join('')}</div>
               <label class="home-switch" tabindex="0"><input type="checkbox" name="contact" checked><span></span>Car contact</label>
               <label class="home-switch" tabindex="0"><input type="checkbox" name="public"><span></span>Public (anyone can join &middot; ranked)</label>
               <button class="home-cta" data-act="create">Create race</button>
@@ -1373,7 +1373,7 @@ function controlsCard(): string {
 /** A circuit on the track screen: its picture, its layout, and Drive. */
 const trackCard = (t: TrackInfo) => `
   <button class="home-tile home-track" data-track="${t.id}" role="listitem" style="--tile:${TILE_COLOR[t.id] ?? '#00c2b8'}">${TRACK_ART.has(t.id) ? img(t.id) : ''}
-    <div class="home-tile-head"><b>${FLAGS[t.country]}${t.name}</b><span class="home-len">Circuit</span></div>
+    <div class="home-tile-head"><b>${FLAGS[t.country]}${t.name}</b><span class="home-len">Circuit</span>${newPill(t)}</div>
     <div class="home-map"></div>
     <span class="home-chip">Drive</span>
   </button>`;

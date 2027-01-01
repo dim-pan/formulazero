@@ -117,6 +117,14 @@ describe('active tracks', () => {
     expect(r.ACTIVE_TRACKS.map((t) => t.id)).toEqual(TRACKS.filter((t) => !t.preview).map((t) => t.id));
     expect(r.DEFAULT_TRACK.id).toBe('brianza-park');
   });
+  it('lists new tracks first in the pickers, without changing the default', async () => {
+    vi.stubEnv('VITE_TRACKS', undefined);
+    const r = await load(), menu = r.MENU_TRACKS, old = menu.findIndex((t) => !t.isNew);
+    expect(menu.slice(old).some((t) => t.isNew)).toBe(false);
+    expect([...menu].map((t) => t.id).sort()).toEqual(r.ACTIVE_TRACKS.map((t) => t.id).sort());
+    expect(menu.filter((t) => !t.isNew)).toEqual(r.ACTIVE_TRACKS.filter((t) => !t.isNew));
+    expect(r.DEFAULT_TRACK.id).toBe('brianza-park');
+  });
   it('keeps a preview track out of the list but opens it by address', async () => {
     vi.stubEnv('VITE_TRACKS', undefined);
     const r = await load();

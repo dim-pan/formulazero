@@ -1,5 +1,5 @@
 // Track picker pieces shared by the game and the phone landing: flags (emoji flags show as letters on Windows) and links.
-import { ACTIVE_TRACKS, type Country } from '../track/registry';
+import { MENU_TRACKS, type Country, type TrackInfo } from '../track/registry';
 import { track as trackEvent } from './analytics';
 
 export const FLAGS: Record<Country, string> = {
@@ -25,9 +25,14 @@ export function trackHref(id: string): string {
   return `${location.pathname}?${q}`;
 }
 
+/** The NEW label, the same everywhere. */
+export const NEW_PILL = '<i class="new-pill">New</i>';
+/** It, for a track that is new. */
+export const newPill = (t: TrackInfo) => (t.isNew ? NEW_PILL : '');
+
 /** One link per active track, the current one marked, then the way to player-made ones; data-track carries the id for analytics. */
-export const trackLinks = (current: string) => ACTIVE_TRACKS
-  .map((t) => `<a href="${trackHref(t.id)}" data-track="${t.id}"${t.id === current ? ' class="on"' : ''}>${FLAGS[t.country]}<span>${t.name}</span></a>`).join('') + `<a href="/?home=community" data-track="community">${FLAGS.world}<span>Community tracks</span></a>`;
+export const trackLinks = (current: string) => MENU_TRACKS
+  .map((t) => `<a href="${trackHref(t.id)}" data-track="${t.id}"${t.id === current ? ' class="on"' : ''}>${FLAGS[t.country]}<span>${t.name}</span>${newPill(t)}</a>`).join('') + `<a href="/?home=community" data-track="community">${FLAGS.world}<span>Community tracks</span></a>`;
 
 export interface TrackPicker { readonly open: boolean; close(): void }
 
