@@ -79,7 +79,7 @@ describe('race against the computer', () => {
     expect(tries.size).toBeGreaterThanOrEqual(3); // nobody has either as their part
     expect(defends.size).toBeGreaterThanOrEqual(3);
     expect(passes).toBeGreaterThanOrEqual(1);
-  }, 60_000);
+  }, 180_000); // over a minute on a slow CI machine
   it('lines everyone up in their own box and starts them with five lights', () => {
     const { race, run, lights } = start({ rivals: 4 });
     const at = race.racers.map((r) => r.progress);
