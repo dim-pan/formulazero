@@ -504,6 +504,7 @@ if (track) {
   document.getElementById('hud')!.appendChild(credits);
 }
 // Lap timing: sectors split the lap into thirds by distance. Best lap persists per track.
+const LAPPED_KEY = 'fs.lapped'; // has finished a valid lap online, where no personal best is saved
 const bestKey = `fs.best.${community()?.key ?? mapId}.v${SIM_VERSION}`; // each season starts a fresh personal best
 const timer = track ? new LapTimer(track.ground.length, undefined, loadBest(bestKey)) : null;
 let lapsHandled = 0;
@@ -877,7 +878,7 @@ const trialHref = (map: string) => {
 // Targeting: the device counts once the player has driven with it; returning means a lap finished on any track before.
 let drovenWith: Device | null = null;
 const finishedBefore = (() => {
-  try { return Object.keys(localStorage).some((k) => k.startsWith('fs.best.')); } catch { return false; }
+  try { return Object.keys(localStorage).some((k) => k === LAPPED_KEY || k.startsWith('fs.best.')); } catch { return false; }
 })();
 if (announcements) announcements.player = () => {
   if (controls.active && (DEVICES as readonly string[]).includes(controls.device)) drovenWith = controls.device as Device;
@@ -913,8 +914,9 @@ const timeCtl = gui.add(timeState, 'time', Object.keys(TIMES_OF_DAY)).name(daily
 if (sharedTime) timeCtl.disable();
 timeCtl.domElement.parentElement?.prepend(timeCtl.domElement);
 applyTime(timeState.time);
+const lappedOnline = (() => { try { return localStorage.getItem(LAPPED_KEY) !== null; } catch { return false; } })();
 // Racing line, off by default; a new desktop player's button pulses once they start driving.
-const lineNewPlayer = !!track && !phone && !lineChosen && !timer?.allTimeBest && !trailerMode;
+const lineNewPlayer = !!track && !phone && !lineChosen && !timer?.allTimeBest && !lappedOnline && !trailerMode;
 let lineHintArmed = false; // set when the game appears, fired on first movement
 const maybeLineHint = () => {
   lineHintArmed = false;
@@ -1355,6 +1357,7 @@ function tick(now: number) {
     if (timer.lap !== lapBefore) car.newLap(); // per-lap harvest allowance resets at the line
     if (timer.lapsDone > lapsHandled) {
       if (!trailerMode && !mp) saveBest(bestKey, timer.allTimeBest); // autopilot laps are not personal bests, nor are races: they have a slipstream
+      if (!trailerMode && mp && timer.lastLapValid) try { localStorage.setItem(LAPPED_KEY, '1'); } catch { /* storage unavailable */ }
       lapsHandled = timer.lapsDone;
       const lapGhost = ghostRec.cut(timer.lastCompleted - timer.lastLap!, timer.lastCompleted, timer.length,
         { track: mapId, simVersion: SIM_VERSION, lapMs: Math.round(timer.lastLap! * 1000) });
