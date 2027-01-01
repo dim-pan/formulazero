@@ -1,7 +1,7 @@
 // Loose sanity checks on client-reported states. Clients own their physics; this only catches the absurd.
 import { CarFlag, type CarSnapshot } from '@fz/net/snapshot';
 
-/** Well above the car's top speed (about 95 m/s with boost and a tow). */
+/** Well above the car's top speed (about 97 m/s with boost, more for a moment in a slipstream). */
 export const MAX_SPEED = 120;
 
 export type CheckFail = 'bad_state' | 'speed' | 'teleport';

@@ -15,6 +15,7 @@ import { binds } from '../bindings';
 import { slotColor } from '../car/liveries';
 import { raceTime } from '../multiplayer/raceUi';
 import { tr } from '../i18n';
+import { TowMeter } from '../towMeter';
 import { viewHeight, viewWidth } from '../viewSize';
 import { RIVAL_NAMES, type BotRaceConfig } from './config';
 import { Grab } from './grab';
@@ -25,7 +26,6 @@ const LIGHTS = 5;
 const BOARD_MS = 250; // the standings are redrawn this often
 const FLAG_MS = 4500; // crossing the line has the screen to itself this long, before the result
 const GO_MS = 1200; // the dark lights stay up this long after the start
-const TOW_FULL = 0.45; // share of the drag gone where the slipstream meter is full
 const NOTE_AFTER = 400, NOTE_FOR = 1200; // ms something must last to be told, and how long it is told at least
 const DOING = { defend: 'DEFENDING', tow: 'SLIPSTREAM', attack: 'ATTACKING' } as const;
 const ENDS = { turn: 'Turn ahead', past: 'You are past', lost: 'Slipstream lost' } as const; // why the slipstream hold gives the steering back
@@ -62,8 +62,8 @@ export class BotSession {
   private readonly col = document.createElement('div');
   private readonly tower = document.createElement('div');
   private readonly badge = document.createElement('div');
-  private readonly tow = document.createElement('div');
-  private readonly wind = document.createElement('div');
+  private readonly meter: TowMeter;
+  private readonly tow: HTMLElement;
   private readonly note = document.createElement('div');
   private grab: Grab | null = null; // while the slipstream is held
   private towShows = '';
@@ -90,18 +90,14 @@ export class BotSession {
     this.col.className = 'mp-col';
     this.tower.className = 'panel board race-board';
     this.badge.className = 'panel bot-badge';
-    this.tow.className = 'panel tow-meter';
-    this.tow.innerHTML = '<span>SLIPSTREAM</span><i><u></u></i><b></b><em></em>';
+    this.meter = new TowMeter(o.hud);
+    this.tow = this.meter.el;
     this.tow.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') this.tapped = true; }); // touch: the meter is the button
-    this.wind.className = 'tow-wind';
-    this.wind.innerHTML = '<i></i>'.repeat(10);
-    this.wind.setAttribute('aria-hidden', 'true');
     this.note.className = 'race-note';
     this.finishEl.className = 'panel mp-finish hidden';
     this.page.className = 'race-page hidden';
     this.col.append(this.tower);
-    o.hud.prepend(this.wind); // under the panels
-    o.hud.append(this.lights, this.col, this.badge, this.tow, this.note, this.finishEl);
+    o.hud.append(this.lights, this.col, this.badge, this.note, this.finishEl);
     document.body.append(this.page);
     // pointerup, not click: phones may not send a click while the touch controls hold other fingers.
     this.page.addEventListener('pointerup', (e) => this.pick((e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act));
@@ -239,16 +235,10 @@ export class BotSession {
   private drawTow(): void {
     const p = this.race.player, holding = this.race.holding, can = !holding && this.race.canHold;
     const on = !this.race.held && p.finished === null && (holding || this.race.inTow);
-    this.tow.classList.toggle('on', on);
     this.tow.classList.toggle('held', holding);
     this.tow.classList.toggle('can', can);
-    const full = on && this.running ? Math.min(1, p.tow / TOW_FULL) : 0;
-    this.wind.classList.toggle('on', full > 0.02); // off, it stands still: an animation nobody sees still costs frames
-    this.wind.style.opacity = String(Math.round(full * 20) / 20);
+    this.meter.draw(on, p.tow, p.gain, this.running);
     if (!on) return;
-    this.tow.style.setProperty('--tow', full.toFixed(2));
-    const gain = `+${Math.round(p.gain * 3.6)} km/h`, b = this.tow.querySelector('b')!;
-    if (b.textContent !== gain) b.textContent = gain;
     const device = this.o.device(), shows = `${holding ? 'held' : can ? 'can' : ''} ${device}`;
     if (shows === this.towShows) return;
     this.towShows = shows;

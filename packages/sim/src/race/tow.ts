@@ -1,8 +1,8 @@
 // Slipstream: the hole a racer punches in the air. Whoever sits in it has less drag, so gains speed on a straight and can pull out
-// and pass. Only races against the computer have it, applied on top of the car's own physics: laps that count are driven without.
+// and pass. Only races have it, against the computer or online, applied on top of the car's own physics: laps that count are driven without.
 // The lost downforce of following closely ("dirty air") is left out: it would only punish the player for racing close.
 import type { Car } from '../car';
-import { lerp } from '../math';
+import { lerp, type Vec3 } from '../math';
 import { mgukLimitKw } from '../params';
 
 // Game balance, about twice the real thing on purpose, so that it is felt and wins places: published figures for cars are 20 to 30 per
@@ -18,6 +18,14 @@ export function shelter(behind: number, across: number, v: number): number {
   if (behind < 0 || behind > REACH || v <= FROM) return 0;
   const w = WAKE, half = w.half + w.spreads * behind, off = Math.max(0, Math.abs(across) - half * 0.4) / half;
   return w.most * Math.exp(-behind / w.fades) * Math.exp(-1.5 * off * off) * Math.min(1, (v - FROM) / (FULL - FROM));
+}
+
+/** The same for a car `long` m long at `pos` behind `o`, in world coordinates. */
+export function shelterFrom(pos: Vec3, o: { pos: Vec3; vel: Vec3 }, long: number): number {
+  const v = Math.hypot(o.vel.x, o.vel.z);
+  if (v <= FROM) return 0;
+  const x = o.pos.x - pos.x, z = o.pos.z - pos.z, dx = o.vel.x / v, dz = o.vel.z / v;
+  return shelter(x * dx + z * dz - long, z * dx - x * dz, v);
 }
 
 /** m/s^2 of drag the car has at `v` m/s with its wings as they are. */

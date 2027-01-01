@@ -27,7 +27,7 @@ import { between, ROOM_AGAIN, shies, squashed } from './manners';
 import { Pack } from './pack';
 import { Rider, type Seen } from './rider';
 import { Straights } from './straights';
-import { shelter, towed } from './tow';
+import { shelterFrom, towed } from './tow';
 import { Trail } from './trail';
 
 const RIVAL_DT = 1 / 1000; // s, physics step of the rivals
@@ -436,10 +436,7 @@ export class BotRace {
       let most = 0, by: number | null = null;
       if (!r.ghost && !r.spin) for (const o of this.racers) {
         if (o === r || o.ghost || o.spin) continue;
-        const O = o.car.state, v = Math.hypot(O.vel.x, O.vel.z);
-        if (v < 5) continue;
-        const x = O.pos.x - S.pos.x, z = O.pos.z - S.pos.z, dx = O.vel.x / v, dz = O.vel.z / v;
-        const share = shelter(x * dx + z * dz - this.long, z * dx - x * dz, v);
+        const share = shelterFrom(S.pos, o.car.state, this.long);
         if (share > most) { most = share; by = o.id; }
       }
       if (r.id && this.player.towBy === r.id) most = Math.min(most, TOW_LEFT * this.player.tow); // the player comes first in racers
