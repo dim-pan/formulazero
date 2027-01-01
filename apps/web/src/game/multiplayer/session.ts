@@ -90,6 +90,7 @@ export class MpSession {
   private wake: Wake;
   private meter: TowMeter;
   private towShown = false;
+  private running = false;
   private pacer = new SendPacer();
   private respawned = false;
   private placed: number | null = null;
@@ -230,7 +231,7 @@ export class MpSession {
     const r = this.client.race;
     if (!r || r.phase !== 'racing' || !this.racing || !this.ownStanding()?.finished) return false;
     if (this.finished?.goAt !== r.goAt) this.finished = { goAt: r.goAt, at: performance.now(), on: false };
-    if (!this.finished.on && performance.now() - this.finished.at > FINISH_WATCH_MS && this.running().length > 0) {
+    if (!this.finished.on && performance.now() - this.finished.at > FINISH_WATCH_MS && this.stillOut().length > 0) {
       this.finished.on = true;
       this.o.lobby.tracker.action('mp_spectate_started', { after_finish: true, position: this.ownStanding()?.pos ?? null });
     }
@@ -238,7 +239,7 @@ export class MpSession {
   }
 
   /** Racers still out (not finished, not retired) whose car we can see, in race order. */
-  private running(): number[] {
+  private stillOut(): number[] {
     const r = this.client.race;
     if (!r) return [];
     const order = r.standings.length ? r.standings.filter((s) => !s.dnf && !s.finished).map((s) => s.slot) : r.racers;
@@ -249,7 +250,7 @@ export class MpSession {
   private watchable(): number[] {
     const r = this.client.race;
     if (!r) return [];
-    const run = this.running();
+    const run = this.stillOut();
     if (run.length) return run;
     const order = r.standings.length ? r.standings.filter((s) => !s.dnf).map((s) => s.slot) : r.racers;
     return order.filter((s) => s !== this.client.you && this.remotes.stateOf(s) !== null);
@@ -278,6 +279,9 @@ export class MpSession {
   /** The cars our car can hit this frame, or null when contact is off or our car is a ghost. */
   contactCars(): OtherCar[] | null { return this.contact && !this.ghost ? this.remotes.contactCars : null; }
 
+  /** Once a frame, before the physics. `running`: our car is not paused (the race goes on either way). */
+  clock(_dt: number, running: boolean): void { this.running = running; }
+
   /** One physics step, after our car's own: its slipstream. */
   step(dt: number, _wall: number, lost: number): void { this.wake.step(dt, lost); }
 
@@ -291,7 +295,7 @@ export class MpSession {
     else this.wake.look(this.ghost ? [] : this.remotes.wakeCars.filter((c) => !done(c.slot)));
     const { share, gain } = this.wake;
     this.towShown = this.towShown ? share > 0.03 || gain > 1 : share > 0.06; // it does not blink at the edge of one
-    this.meter.draw(this.towShown, share, gain);
+    this.meter.draw(this.towShown, share, gain, this.running);
   }
 
   /**

@@ -1267,8 +1267,9 @@ function tick(now: number) {
   if (controls.cursorNeeded || !mouseSteer.on) controls.releaseMouse();
   const refused = performance.now() - controls.lockRefusedAt < 2000;
   msHud.update(controls.mouseSteering, mouseSteer.on && !controls.mouseLocked && !controls.cursorNeeded && !mobile && !loading.active, refused);
-  bots?.clock(realDt, !(pausing || loading.active || mobile?.portrait)); // the lights
-  acc = mp?.holdCar || pausing || loading.active || mobile?.portrait ? 0 : acc + realDt;
+  const stopped = !!(pausing || loading.active || mobile?.portrait);
+  mp?.clock(realDt, !stopped); // the lights against the computer, the slipstream meter
+  acc = mp?.holdCar || stopped ? 0 : acc + realDt;
   let steps = 0;
   let shiftUp = input.actions.has('shiftUp');
   let shiftDown = input.actions.has('shiftDown');
