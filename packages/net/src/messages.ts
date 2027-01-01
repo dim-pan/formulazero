@@ -1,8 +1,8 @@
 // Wire protocol: binary frames for the 60 Hz car states, JSON text frames for everything else.
 import { SNAPSHOT_BYTES, readSnapshot, writeSnapshot, type CarSnapshot } from './snapshot';
 
-/** Bump when the wire format changes; the server rejects other versions. */
-export const PROTOCOL_VERSION = 8; // 2: acceleration and angular velocity; 3: race flow; 4: 60 Hz, relayed at once; 5: peer-to-peer; 6: restart vote, time limit; 7: lights wait for everyone on the grid; 8: random grid order
+/** Bump when the wire format or the race rules change; the server rejects other versions. */
+export const PROTOCOL_VERSION = 9; // 2: acceleration and angular velocity; 3: race flow; 4: 60 Hz, relayed at once; 5: peer-to-peer; 6: restart vote, time limit; 7: lights wait for everyone on the grid; 8: random grid order; 9: slipstream
 export const SEND_HZ = 60;
 /** Most cars in one room; a track with fewer grid boxes caps it lower. */
 export const MAX_CARS = 8; // hard room limit: each car sends to every other, so bandwidth and links grow with the room
