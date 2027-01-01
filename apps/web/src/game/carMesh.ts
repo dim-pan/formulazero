@@ -25,6 +25,8 @@ export interface CarView {
   setLivery(l: Livery): void;
   /** Runs `fn` when a downloaded part (hands, helmet) joins the model with its own materials. */
   onPart(fn: () => void): void;
+  /** False for a car nobody looks into (a rival): its wheel's screen and the driver's arms, most of the work each frame, stand still. */
+  inside?: boolean;
   /** Frees the car's geometry, materials and livery art (after removing it from the scene). */
   dispose(): void;
 }
@@ -221,7 +223,9 @@ export function createCarMesh(p: CarParams, livery?: Livery | null): CarView {
   const shownSpin = [0, 0, 0, 0];
   let lastTime = 0;
 
-  return {
+  let settle = 2; // frames the cockpit still needs to take its shape, and again after a part joins
+  cockpit.onPart = () => { settle = 2; };
+  const view: CarView = {
     group,
     eye: new THREE.Vector3(p.front.x - EYE.d, EYE.h - p.cgHeight, 0),
     setCockpitView(on: boolean) { for (const o of cockpit.helmetParts) o.visible = !on; },
@@ -230,7 +234,7 @@ export function createCarMesh(p: CarParams, livery?: Livery | null): CarView {
       applyLivery(m, l);
       cockpit.repaint(l);
     },
-    onPart(fn) { cockpit.onPart = fn; },
+    onPart(fn) { cockpit.onPart = () => { settle = 2; fn(); }; },
     dispose() {
       group.traverse((o) => {
         const mesh = o as THREE.Mesh;
@@ -294,7 +298,8 @@ export function createCarMesh(p: CarParams, livery?: Livery | null): CarView {
         return Math.max(0, h + (input - h * (0.15 + v * 0.004)) * dtv);
       });
       m.disc.emissiveIntensity = Math.max(0, (Math.max(...heat) - 350) / 250) * 2.5;
-      cockpit.update(s, s.steer);
+      if (view.inside !== false || settle > 0) { settle--; cockpit.update(s, s.steer); }
     },
   };
+  return view;
 }

@@ -8,6 +8,7 @@ export interface HelpRow { label: string; ids: BindId[]; kb?: string[]; pad?: st
 const LABEL: Partial<Record<BindId, string>> = {
   brake: 'Brake · hold when stopped to reverse', steerLeft: 'Steer', reset: 'Restart · reset to the grid',
   rewind: 'Rewind 3 s (invalidates the lap)', aero: 'Aero mode: auto, straight, corner', lookLeft: 'Look left / right',
+  slipstream: 'Stay in the slipstream down a straight, and go past on the throttle (races against the computer): you do the pedals and the turns',
   telemetry: 'Download telemetry CSV', hud: 'Hide / show the HUD', help: 'This screen',
 };
 /** Bindings shown on one line with their partner. */

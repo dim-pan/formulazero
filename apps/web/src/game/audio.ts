@@ -62,6 +62,9 @@ export class CarAudio {
   /** The browser has not let sound play yet, or paused it (phones: only a finger lifting can start it). */
   get blocked() { return this.created?.state !== 'running'; }
 
+  /** Where other racers' sound goes, once sound is on. */
+  get bus(): { ctx: AudioContext; master: AudioNode } | null { return this.ctx ? { ctx: this.ctx, master: this.master } : null; }
+
   /** Must be called from a user gesture. */
   async start() {
     if (this.created) {

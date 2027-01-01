@@ -5,7 +5,7 @@ import { binds, isAction, stickAxes, type BindId } from './bindings';
 import { loadWheel, presetFor, readWheel, usbIds, type WheelMap } from './wheel';
 import { mouseSteer } from './mouseSteer';
 
-export type Action = 'shiftUp' | 'shiftDown' | 'camera' | 'reset' | 'help' | 'tuning' | 'aero' | 'telemetry' | 'mute' | 'pause' | 'rewind' | 'board' | 'compare' | 'hud';
+export type Action = 'shiftUp' | 'shiftDown' | 'camera' | 'reset' | 'help' | 'tuning' | 'aero' | 'telemetry' | 'mute' | 'pause' | 'rewind' | 'board' | 'compare' | 'hud' | 'slipstream';
 export type Look = 'forward' | 'back' | 'left' | 'right';
 
 export interface FrameInput {

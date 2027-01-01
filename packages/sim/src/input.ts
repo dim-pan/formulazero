@@ -96,6 +96,12 @@ export class InputShaper {
     this.padCap = 1;
   }
 
+  /** Carries on from the road-wheel angle somebody else was steering, so that taking over does not jerk the car. */
+  adopt(steer: number, speed: number): void {
+    const p = this.p, scale = Math.max(p.minSteerScale, 1 / (1 + (speed / p.steerSpeedRef) ** 2));
+    this.steer = clamp(steer / (scale * p.maxSteer), -1, 1);
+  }
+
   update(raw: RawInput, speed: number, dt: number, car?: SteerWindowSource): { steer: number; throttle: number; brake: number } {
     const p = this.p;
     // Lock narrows with speed (full at a standstill); steering also moves quicker when slow.

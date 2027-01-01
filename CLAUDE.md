@@ -10,6 +10,12 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   cannot load it. Body frame: x forward, y up, z right.
 - `apps/web/` (`@fz/web`) - the Vite game: `src/game/` three.js rendering, input, camera, HUD, tuning panel,
   telemetry; `src/track/` track meshes and dressing (`city/`: street circuits); `src/pad/` the phone controller.
+  Races against the computer (`?mode=race&map=...&rivals=2|4&level=easy|medium|hard&laps=N`): the race is headless in `packages/sim/src/race/`
+  (`botRace.ts`; `rider.ts` drives a rival, `hunt.ts` decides who attacks, `pack.ts` keeps them near the player, `levels.ts` holds the balance
+  numbers) and drawn by `apps/web/src/game/bots/`, which stands in for the multiplayer session in `main.ts` (`mp`, `bots`). Rivals have the player's
+  own car and physics. The slipstream (`tow.ts`) is about twice the real thing on purpose, and is applied outside `Car.step`: it exists in these
+  races only, so laps that count are driven without it. Q holds it on straights (`follower.ts`): it only steers, and gives the wheel back before
+  every turn. After changing grip or braking, run the tests in `race/`.
 - `packages/net/` (`@fz/net`) - multiplayer wire protocol, clock sync and remote-car interpolation. Same
   headless rules as the sim; shared by the game and the server.
 - `apps/server/` (`@fz/server`) - realtime WebSocket game server on Railway (rooms, Supabase JWT auth, relay).

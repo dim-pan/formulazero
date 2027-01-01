@@ -5,6 +5,7 @@
 // - steer to the front tyres' peak slip, never past it, and catch the rear with a little counter-steer;
 // - hold a balancing throttle mid-corner instead of lifting, squeeze to full as the steering unwinds;
 // - fast sequential downshifts on the brakes, upshifts at the pole-lap shift point.
+// Computer-driven rivals (race/) are copies of one driver, each with its own pace and its own shift off the line.
 import type { Car, Controls } from '../car';
 import { qConj, qRotate, v3 } from '../math';
 import type { CarParams } from '../params';
@@ -31,6 +32,7 @@ const CURV_SPAN = 10; // m either side for the curvature circle
 const VERT_SPAN = 8; // m either side for the road's vertical curvature
 const CL_A = 6.5; // m^2, corner-mode wing + floor downforce (from the aero params, rounded)
 const REGEN_W = 350e3; // W, MGU-K power limit (FIA 2026 regulations)
+const PACES = Array.from({ length: 13 }, (_, i) => 0.5 + i * 0.05); // plans kept ready for riders of different speeds
 
 export interface RaceDriverOptions {
   /** Fraction of the planned corner speed the driver commits to (1 = the QSS limit). */
@@ -44,12 +46,23 @@ export class RaceDriver {
   readonly lz: Float64Array;
   /** Driven line, m from the centreline (+ right). */
   readonly offset: Float64Array;
+  /** Curvature of the driven line, 1/m, + turning left. */
+  readonly bend: Float64Array;
   private throttle = 0;
   private brake = 0;
   private lastT = -1;
   readonly pace: number;
   private peakSlip: number;
   private rearPeak: number;
+  /** The most the tyres hold round a bend this tight (1/m), on the level, m/s. */
+  readonly holds: (tight: number) => number;
+  /** Speed plans by pace (PACES), shared by every copy of this driver. */
+  private plans: Float64Array[] = [];
+  private planFor: (pace: number) => Float64Array;
+  /** Metres to the right of the line to drive at lap distance s: a racer going round someone (race/rider.ts). */
+  shift: (s: number) => number = () => 0;
+  /** Speed to aim for at lap distance s, given the planned one. */
+  pacing: (s: number, planned: number) => number = (_s, planned) => planned;
 
   constructor(private ground: TrackGround, line: RacingLine, params: CarParams, opts: Partial<RaceDriverOptions> = {}) {
     const D = ground.data, n = ground.n;
@@ -72,36 +85,43 @@ export class RaceDriver {
     const q = (0.5 * A.rho * CL_A) / m, drag = (0.5 * A.rho * A.corner.cdA) / m;
     const brakeCap = (BRAKE_GRIP * params.brakes.maxTorque) / params.rear.tyre.radius / m;
     const k = Math.max(1, Math.round(CURV_SPAN / D.step));
-    let kap = new Float64Array(n);
+    let kap = new Float64Array(n), bend = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const a = (i - k + n) % n, c = (i + k) % n;
       const ax = this.lx[i] - this.lx[a], az = this.lz[i] - this.lz[a], bx = this.lx[c] - this.lx[i], bz = this.lz[c] - this.lz[i];
       const den = Math.hypot(ax, az) * Math.hypot(bx, bz) * Math.hypot(this.lx[c] - this.lx[a], this.lz[c] - this.lz[a]);
-      kap[i] = Math.abs((2 * (ax * bz - az * bx)) / Math.max(den, 1e-9));
+      bend[i] = (-2 * (ax * bz - az * bx)) / Math.max(den, 1e-9); // z is to the right of x: a left turn is negative there
+      kap[i] = Math.abs(bend[i]);
     }
     kap = boxFilter(kap, Math.max(1, Math.round(4 / D.step)));
+    this.bend = bend = boxFilter(bend, Math.max(1, Math.round(4 / D.step)));
     const ml = LAT_GRIP * mu, mb = BRAKE_GRIP * mu;
     // Vertical curvature (+ in a dip): a crest takes load off the tyres, v^2 * kv of it.
     const kv = Math.max(1, Math.round(VERT_SPAN / D.step));
     const hs = boxFilter(Float64Array.from(D.h), kv);
     const vert = Float64Array.from(hs, (_, i) => (hs[(i + kv) % n] - 2 * hs[i] + hs[(i - kv + n) % n]) / (kv * D.step) ** 2);
-    this.speed = Float64Array.from(line.speed, (vp, i) => {
-      const qv = q + vert[i]; // v^2 k = mu (g + (q + kv) v^2)
-      const cap = kap[i] > ml * qv ? Math.sqrt((ml * g) / (kap[i] - ml * qv)) : Infinity;
-      return Math.min(kap[i] > 1 / 800 ? vp * this.pace : vp, cap); // pace is the margin kept in corners only
-    });
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = n - 1; i >= 0; i--) {
-        const j = (i + 1) % n, vn = this.speed[j];
-        // Tyre-limited at low speed (only the grip the corner leaves: friction circle), torque-capped brakes
-        // plus MGU-K regen at high speed; a downhill grade takes some of it away.
-        const grip = mb * Math.max(g + (q + vert[i]) * vn * vn, 0.3 * g), lat = vn * vn * kap[i];
-        const tyre = Math.sqrt(Math.max(grip * grip - lat * lat, 0.09 * grip * grip));
-        const grade = (D.h[j] - D.h[i]) / D.step;
-        const dec = Math.min(tyre, brakeCap + REGEN_W / (m * Math.max(vn, 10))) + drag * vn * vn + g * grade;
-        this.speed[i] = Math.min(this.speed[i], Math.sqrt(vn * vn + 2 * Math.max(dec, 1) * D.step));
+    this.planFor = (pace) => {
+      const speed = Float64Array.from(line.speed, (vp, i) => {
+        const qv = q + vert[i]; // v^2 k = mu (g + (q + kv) v^2)
+        const cap = kap[i] > ml * qv ? Math.sqrt((ml * g) / (kap[i] - ml * qv)) : Infinity;
+        return Math.min(kap[i] > 1 / 800 ? vp * pace : vp, cap); // pace is the margin kept in corners only
+      });
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = n - 1; i >= 0; i--) {
+          const j = (i + 1) % n, vn = speed[j];
+          // Tyre-limited at low speed (only the grip the corner leaves: friction circle), torque-capped brakes
+          // plus MGU-K regen at high speed; a downhill grade takes some of it away.
+          const grip = mb * Math.max(g + (q + vert[i]) * vn * vn, 0.3 * g), lat = vn * vn * kap[i];
+          const tyre = Math.sqrt(Math.max(grip * grip - lat * lat, 0.09 * grip * grip));
+          const grade = (D.h[j] - D.h[i]) / D.step;
+          const dec = Math.min(tyre, brakeCap + REGEN_W / (m * Math.max(vn, 10))) + drag * vn * vn + g * grade;
+          speed[i] = Math.min(speed[i], Math.sqrt(vn * vn + 2 * Math.max(dec, 1) * D.step));
+        }
       }
-    }
+      return speed;
+    };
+    this.holds = (k) => (k > ml * q ? Math.sqrt((ml * g) / (k - ml * q)) : Infinity);
+    this.speed = this.planFor(this.pace);
     const t = params.front.tyre;
     this.peakSlip = peakSlip(t.By, t.Cy, t.Ey) * 0.9;
     const tr = params.rear.tyre;
@@ -117,6 +137,35 @@ export class RaceDriver {
   /** Planned speed at lap distance s. */
   target(s: number): number { return this.at(this.speed, s); }
 
+  /** Planned speed at lap distance s for a driver at `pace` (1: as fast as the plan dares), from 0.5 to 1.1. */
+  targetAt(s: number, pace: number): number {
+    if (!this.plans.length) this.plans.push(...PACES.map((p) => this.planFor(p))); // shared with every copy
+    const f = Math.max(0, Math.min(PACES.length - 1.001, (pace - PACES[0]) / (PACES[1] - PACES[0]))), k = Math.floor(f);
+    return this.at(this.plans[k], s) * (1 - (f - k)) + this.at(this.plans[k + 1], s) * (f - k);
+  }
+
+  /** Curvature of the line at lap distance s, 1/m, + turning left. */
+  bendAt(s: number): number { return this.at(this.bend, s); }
+
+  /** How tight the way it means to drive (its shift off the line included) is at lap distance s, 1/m, judged from `span` m either side. */
+  tightAt(s: number, span: number): number {
+    const a = this.aim(s - span), b = this.aim(s), c = this.aim(s + span), ux = b.x - a.x, uz = b.z - a.z, vx = c.x - b.x, vz = c.z - b.z;
+    return (2 * Math.abs(ux * vz - uz * vx)) / Math.max(1e-9, Math.hypot(ux, uz) * Math.hypot(vx, vz) * Math.hypot(c.x - a.x, c.z - a.z));
+  }
+
+  /** Another driver on the same line and plans, with hands and feet of its own. */
+  copy(): RaceDriver {
+    return Object.assign(Object.create(RaceDriver.prototype) as RaceDriver, this, { throttle: 0, brake: 0, lastT: -1 });
+  }
+
+  /** The point to drive over at lap distance s, with the line's direction there (unit, world x and z). */
+  private aim(s: number): { x: number; z: number; tx: number; tz: number } {
+    const x = this.at(this.lx, s), z = this.at(this.lz, s), e = this.ground.data.step;
+    const dx = this.at(this.lx, s + e) - this.at(this.lx, s - e), dz = this.at(this.lz, s + e) - this.at(this.lz, s - e), l = Math.hypot(dx, dz) || 1;
+    const m = this.shift(s), tx = dx / l, tz = dz / l;
+    return { x: x - tz * m, z: z + tx * m, tx, tz };
+  }
+
   /** Commands for the car now: steer is the road-wheel angle (rad, + left). */
   drive(car: Car): Pick<Controls, 'steer' | 'throttle' | 'brake' | 'shiftUp' | 'shiftDown'> {
     const S = car.state;
@@ -128,8 +177,8 @@ export class RaceDriver {
 
     // Pure pursuit on the racing line; a longer look at speed keeps the car calm on the straights.
     const look = LOOK_MIN + LOOK_TIME * v;
-    const tx = this.at(this.lx, tp.s + look), tz = this.at(this.lz, tp.s + look);
-    const rel = qRotate(qConj(S.rot), v3(tx - S.pos.x, 0, tz - S.pos.z));
+    const to = this.aim(tp.s + look);
+    const rel = qRotate(qConj(S.rot), v3(to.x - S.pos.x, 0, to.z - S.pos.z));
     const alpha = Math.atan2(-rel.z, rel.x);
     const wheelbase = car.params.front.x - car.params.rear.x;
     let steer = Math.atan((2 * wheelbase * Math.sin(alpha)) / Math.hypot(rel.x, rel.z));
@@ -148,7 +197,7 @@ export class RaceDriver {
     if (dt) steer = S.steer + Math.max(-STEER_RATE * dt, Math.min(STEER_RATE * dt, steer - S.steer));
 
     // Speed: the plan a few tenths ahead, to cover brake build-up and pedal travel.
-    const want = this.target(tp.s + v * 0.1);
+    const at = tp.s + v * 0.1, want = this.pacing(at, this.target(at));
     const err = v - want;
     let brake = 0, throttle = 0;
     if (err > 0.3) brake = Math.min(1, (err - 0.3) / 2.5); // threshold braking; ABS holds the limit
