@@ -154,11 +154,57 @@ describe('race against the computer', () => {
     expect(race.penalty).toBe(5);
     Object.assign(race, { hitAt: race.time }); // a rival has just run into them
     expect(race.breach()).toBe(false);
+    expect(race.stand()).toBe(0);
     run(200);
     const me = race.results().find((r) => r.id === 0)!;
     expect(me.penalty).toBe(5);
     expect(me.time).toBeCloseTo(race.player.finished! + 5, 6);
     expect(race.standings().map((r) => r.id)).toEqual(race.results().map((r) => r.id));
+  });
+
+  it('a knock excuses leaving the track only when the rival gave it, and never a corner cut', () => {
+    const knock = (mine: number, theirs: number) => {
+      const { race, player } = start({ rivals: 2 }), other = race.racers[1], s = 2000;
+      while (race.held) race.tick(0.02);
+      const put = (car: Car, at: number, v: number) => { const p = sideOf(ground, at, 0); car.reset(v3(p.x, 0, p.z), p.heading, v); };
+      put(player, s, mine);
+      put(other.car, s + (mine > theirs ? 4.6 : -4.6), theirs);
+      race.place();
+      race.step(DT, 0);
+      return race;
+    };
+    expect(knock(50, 40).breach()).toBe(true); // they ran into it
+    const race = knock(40, 50);
+    expect(race.breach()).toBe(false);
+    expect(race.stand(true)).toBe(1); // but it gained them over a second
+    expect(race.penalty).toBe(10);
+  });
+
+  it('runs on until a penalty is settled, with the board and the result in the same order', { timeout: 60_000 }, () => {
+    const { race, player, run } = start({ rivals: 2, level: 'easy', pace: 0.9 });
+    run(8);
+    Object.assign(race, { strikes: 1, cuts: 1 }); // +10 s
+    const s = race.length - 30, p = sideOf(ground, s, 0); // the flag well before the rivals
+    player.reset(v3(p.x, 0, p.z), p.heading, 60);
+    Object.assign(race.player, { s, progress: s });
+    for (const r of race.racers.slice(1)) Object.assign(r, { s: s - 300 * r.id, progress: s - 300 * r.id });
+    for (const r of race.racers.slice(1)) { const q = sideOf(ground, r.s, 0); r.car.reset(v3(q.x, 0, q.z), q.heading, 40); }
+    run(60, () => { if (race.player.finished !== null) expect(race.standings().map((r) => r.id)).toEqual(race.results().map((r) => r.id)); });
+    expect(race.phase).toBe('over');
+    for (const r of race.results()) if (r.estimated) expect(r.time).toBeGreaterThan(race.player.finished! + 10);
+    expect(race.results().find((r) => r.id === 0)!.place).toBeGreaterThan(1);
+  });
+
+  it('a strike open at the flag can still be settled', { timeout: 60_000 }, () => {
+    const { race, run } = start({ rivals: 2 });
+    run(8);
+    Object.assign(race, { strikes: 3, hitAt: -Infinity });
+    expect(race.breach()).toBe(true);
+    Object.assign(race.player, { finished: race.time });
+    expect(race.penalty).toBe(5);
+    expect(race.breach()).toBe(false);
+    race.cancel();
+    expect(race.penalty).toBe(0);
   });
 
   // Everyone used to brake at once on the line.

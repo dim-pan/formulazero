@@ -104,9 +104,11 @@ describe('track limits', () => {
   it('a reset says whether the excursion had breached, then forgets it', () => {
     const l = new TrackLimits();
     drive(l, OFF, 0.5, 60);
-    expect(l.reset()).toBe(true);
-    expect(l.reset()).toBe(false);
+    expect(l.reset()).toBe('kept');
+    expect(l.reset()).toBeNull();
     expect(drive(l, ON, 0.1, 60)).toEqual([]);
+    drive(l, OFF, 2, (f) => 50 * (1 - 0.8 * f)); // a spin
+    expect(l.reset()).toBe('lost');
   });
 
   it('beating the planned lap by a second or more off the track is a cut, also across the line', () => {
