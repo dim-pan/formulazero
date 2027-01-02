@@ -138,6 +138,28 @@ describe('race against the computer', () => {
     expect(res[0].time).toBeGreaterThan(65); // no lap record either
   });
 
+  it('strikes the player for track limits as online races do, and adds the penalty to their time', { timeout: 60_000 }, () => {
+    const { race, run } = start({ rivals: 2 });
+    expect(race.breach()).toBe(false); // on the grid
+    run(5);
+    Object.assign(race, { hitAt: -Infinity });
+    for (const n of [1, 2, 3]) { expect(race.breach()).toBe(true); expect(race.stand()).toBe(n); }
+    expect(race.breach()).toBe(true);
+    race.cancel(); // a spin: it cost enough
+    expect(race.stand()).toBe(0);
+    expect(race.penalty).toBe(0); // three warnings
+    race.breach();
+    expect(race.stand()).toBe(4);
+    expect(race.penalty).toBe(5);
+    Object.assign(race, { hitAt: race.time }); // a rival has just run into them
+    expect(race.breach()).toBe(false);
+    run(200);
+    const me = race.results().find((r) => r.id === 0)!;
+    expect(me.penalty).toBe(5);
+    expect(me.time).toBeCloseTo(race.player.finished! + 5, 6);
+    expect(race.standings().map((r) => r.id)).toEqual(race.results().map((r) => r.id));
+  });
+
   // Everyone used to brake at once on the line.
   it('nobody spins while slowing after the flag', { timeout: 60_000 }, () => {
     const { race, player, me, run } = start();

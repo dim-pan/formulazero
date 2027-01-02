@@ -13,7 +13,7 @@ import type { CarParams } from '../params';
 import { inZones, type EnergyPlan } from '../strategy';
 import { gridPose, sideOf } from '../track/grid';
 import type { TrackGround } from '../track/ground';
-import { planTimes } from '../track/limits';
+import { limitsPenaltyMs, planTimes, PUSHED_S } from '../track/limits';
 import type { RaceDriver } from '../track/raceDriver';
 import { collideWalls } from '../track/walls';
 import { Battery } from './battery';
@@ -104,7 +104,8 @@ interface Rival extends Racer {
 
 export interface Standing { id: number; place: number; gap: number | null; finished: number | null; best: number | null; laps: number; down: boolean }
 
-export interface Result { id: number; place: number; time: number; best: number | null; spins: number; estimated: boolean }
+/** `time`: with the penalty, s, in it. */
+export interface Result { id: number; place: number; time: number; penalty: number; best: number | null; spins: number; estimated: boolean }
 
 export interface RaceSetup {
   ground: TrackGround;
@@ -156,6 +157,10 @@ export class BotRace {
   private readonly longest: number; // s of the longest straight
   private readonly cool: RaceDriver; // drives the player's car after the flag
   private clock = 0;
+  private strikes = 0; // the player's, for track limits and barriers, and the corners they cut
+  private cuts = 0;
+  private pending = false; // the last strike may yet be taken back
+  private hitAt = -Infinity; // when the player last touched a rival
   private go: number;
   private owed = 0;
   private wakeAt = 0;
@@ -353,6 +358,25 @@ export class BotRace {
 
   /** The player has gone back over the line they had crossed already: that lap is counted, and is not timed again. */
   get repeats(): boolean { return Math.floor(this.furthest / this.length) > Math.floor(this.player.progress / this.length); }
+
+  /** The player has left the track or leans on a barrier: a strike, as in races online. False: it does not count, as a rival has just hit them. */
+  breach(): boolean {
+    if (this.pending || this.held || this.player.finished !== null || this.time < this.hitAt + PUSHED_S) return false;
+    this.strikes++;
+    return this.pending = true;
+  }
+  /** That strike stands: how many there are now, 0 if there was none. `cut`: it gained them time too. */
+  stand(cut = false): number {
+    if (!this.pending) return 0;
+    this.pending = false;
+    if (cut) this.cuts++;
+    return this.strikes;
+  }
+  /** It was a spin or a crash, and cost them enough. */
+  cancel(): void { if (this.pending) { this.pending = false; this.strikes--; } }
+  /** Seconds added to the player's time for their strikes. */
+  get penalty(): number { return limitsPenaltyMs(this.strikes, this.cuts) / 1000; }
+  private home(r: Racer): number { return r.finished === null ? Infinity : r.finished + (r.id ? 0 : this.penalty); }
 
   /** The player put their own car back on the road (the reset key). */
   recovered(): void {
@@ -597,16 +621,17 @@ this.means(r));
       if (squashed(a.car.state, b.car.state, this.foot)) { this.untouchable(a === p || b.progress < a.progress ? b : a, GIVES); continue; }
       const v = p.car.forwardSpeed;
       if (bump(a.car, b.car) <= 0 || a !== p) continue;
+      this.hitAt = this.time;
       p.gain = Math.max(0, p.gain - Math.max(0, v - p.car.forwardSpeed)); // speed won in the tow, and lost again
     }
   }
 
   /** The order now, leader first; gaps in seconds to the leader (null for the leader). */
   standings(): Standing[] {
-    const order = [...this.racers].sort((a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity) || b.progress - a.progress), first = order[0];
+    const order = [...this.racers].sort((a, b) => (this.home(a) === this.home(b) ? 0 : this.home(a) - this.home(b)) || b.progress - a.progress), first = order[0];
     return order.map((r, i) => ({
-      id: r.id, place: i + 1, finished: r.finished, best: r.laps.length ? Math.min(...r.laps) : null, laps: r.laps.length, down: !!r.spin,
-      gap: i === 0 ? null : r.finished !== null && first.finished !== null ? r.finished - first.finished : Math.max(0, this.gap(first, r)),
+      id: r.id, place: i + 1, finished: r.finished === null ? null : this.home(r), best: r.laps.length ? Math.min(...r.laps) : null, laps: r.laps.length, down: !!r.spin,
+      gap: i === 0 ? null : r.finished !== null && first.finished !== null ? this.home(r) - this.home(first) : Math.max(0, this.gap(first, r)),
     }));
   }
 
@@ -621,7 +646,7 @@ this.means(r));
     if (this.final) return this.final;
     const total = this.o.laps * this.length;
     return this.racers
-      .map((r) => ({ id: r.id, time: r.finished ?? this.time + Math.max(0.1, this.secondsTo(total) - this.secondsTo(r.progress)), best: r.laps.length ? Math.min(...r.laps) : null, spins: r.spins, estimated: r.finished === null }))
+      .map((r) => ({ id: r.id, time: (r.finished ?? this.time + Math.max(0.1, this.secondsTo(total) - this.secondsTo(r.progress))) + (r.id ? 0 : this.penalty), penalty: r.id ? 0 : this.penalty, best: r.laps.length ? Math.min(...r.laps) : null, spins: r.spins, estimated: r.finished === null }))
       .sort((a, b) => a.time - b.time)
       .map((r, i) => ({ ...r, place: i + 1 }));
   }
