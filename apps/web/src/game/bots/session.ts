@@ -38,6 +38,8 @@ export interface BotSessionOptions {
   banners: Banners;
   ground: TrackGround;
   line: RacingLine;
+  /** How fast the rivals have learnt to take this track's corners (raceline.json). */
+  practice?: readonly number[];
   params: CarParams;
   car: Car;
   /** Puts the player's car in the race's grid box (gridBox). */
@@ -51,6 +53,9 @@ export interface BotSessionOptions {
 }
 
 const seed = () => Math.floor(Math.random() * 2 ** 31);
+
+/** The player's time penalty for strikes, s, as a tag next to their name or time. */
+const penaltyTag = (s: number): string => (s ? ` <em class="race-pen">+${s}s</em>` : '');
 
 export class BotSession {
   private race: BotRace;
@@ -82,7 +87,7 @@ export class BotSession {
 
   constructor(private readonly o: BotSessionOptions) {
     this.params = structuredClone(o.params); // the rivals keep the stock car whatever the player tunes
-    this.driver = new RaceDriver(o.ground, o.line, this.params);
+    this.driver = new RaceDriver(o.ground, o.line, this.params, { practice: o.practice });
     this.rivals = new Rivals(o.scene, this.params, o.hud, o.config.rivals);
     this.audio = new RivalAudio();
     this.lights.className = 'race-lights hidden';
@@ -139,15 +144,16 @@ export class BotSession {
   readonly racing = true;
   readonly watching = false;
   readonly doneRacing = false;
-  readonly chargesCuts = false;
+  readonly chargesCuts = true;
   get holdCar(): boolean { return this.race.held; }
   get gridBox(): number { return this.race.box; }
   watchState(): CarState | null { return null; }
   watchNext(_dir: 1 | -1): void { /* the player is always in it */ }
   contactCars(): null { return null; } // the race resolves its own contact (step)
-  limitsBreach(): boolean { return false; } // no strikes against the computer: running wide, or along a barrier, costs time enough
-  limitsStand(_cut = false): number { return 0; }
-  limitsCancel(): void { /* see limitsBreach */ }
+  // Track limits and barriers: the same strikes and penalties as online, kept by the race.
+  limitsBreach(): boolean { return this.race.breach(); }
+  limitsStand(cut = false): number { return this.race.stand(cut); }
+  limitsCancel(): void { this.race.cancel(); }
   noteGridPlacement(): void { this.race.place(); }
   /** Where the reset key puts the player: the place of their accident, never further on than they are. */
   back(): { x: number; z: number; heading: number } { return this.race.back(); }
@@ -286,7 +292,7 @@ export class BotSession {
     const html = `<div class="board-head"><span class="board-title">RACE<i class="board-live" title="Live"></i></span><span>LAP ${race.held ? '-' : lap}/${laps}</span></div>
       <ol class="board-list">${order.map((s) => `
       <li class="${s.id ? '' : 'me'}${s.down ? ' out' : ''}" style="--car:${slotColor(s.id)}"><b>${s.place}</b><i class="dot"></i>
-        <span class="nm"${s.id ? ' data-no-i18n' : ''}>${this.name(s.id)}</span>${mood(s.id)}<i class="charge" data-id="${s.id}"></i><span>${s.down ? 'SPIN' : race.held ? '' : s.gap === null ? (s.finished === null ? 'LEADER' : raceTime(s.finished * 1000)) : `+${s.gap.toFixed(1)}`}</span></li>`).join('')}</ol>`;
+        <span class="nm"${s.id ? ' data-no-i18n' : ''}>${this.name(s.id)}</span>${mood(s.id)}<i class="charge" data-id="${s.id}"></i><span>${s.down ? 'SPIN' : race.held ? '' : s.gap === null ? (s.finished === null ? 'LEADER' : raceTime(s.finished * 1000)) : `+${s.gap.toFixed(1)}`}${s.id ? '' : penaltyTag(race.penalty)}</span></li>`).join('')}</ol>`;
     // Always in view: the player's place, and who is just ahead and just behind.
     const near = (s: (typeof order)[number] | undefined, sign: 1 | -1) => s && !race.held ? `<span><i style="background:${slotColor(s.id)}"></i>${sign > 0 ? '+' : '-'}${Math.abs(race.gap(race.racers[s.id], you)).toFixed(1)}</span>` : '<span>--</span>';
     const badge = `${near(order[me.place - 2], 1)}<b>P${me.place}<em>/${order.length}</em></b>${near(order[me.place], -1)}`;
@@ -303,24 +309,25 @@ export class BotSession {
     this.finishEl.classList.toggle('hidden', you.finished === null || over);
     this.badge.classList.toggle('hidden', you.finished !== null);
     if (you.finished === null) return;
-    const place = race.standings().findIndex((s) => s.id === 0) + 1, best = Math.min(...you.laps);
+    const { place, time, penalty } = race.results().find((r) => r.id === 0)!, best = Math.min(...you.laps);
     if (!over) {
       const html = `<small>Race complete</small><b class="mp-finish-pos">P${place}<em> of ${race.racers.length}</em></b>
-        <div class="mp-finish-times"><span>Time <b>${raceTime(you.finished * 1000)}</b></span><span>Best lap <b>${raceTime(best * 1000)}</b></span></div>`;
-      if (this.finishEl.dataset.at !== String(place)) { this.finishEl.dataset.at = String(place); this.finishEl.innerHTML = html; }
+        <div class="mp-finish-times"><span>Time <b>${raceTime(time * 1000)}</b>${penaltyTag(penalty)}</span><span>Best lap <b>${raceTime(best * 1000)}</b></span></div>`;
+      const at = `${place}+${penalty}`;
+      if (this.finishEl.dataset.at !== at) { this.finishEl.dataset.at = at; this.finishEl.innerHTML = html; }
       return;
     }
     if (this.reported) return;
     this.reported = true;
     delete this.finishEl.dataset.at;
     const res = race.results(), mine = res.find((r) => r.id === 0)!;
-    o.event('bot_race_finished', { ...o.config, place: mine.place, time_ms: Math.round(mine.time * 1000) });
+    o.event('bot_race_finished', { ...o.config, place: mine.place, time_ms: Math.round(mine.time * 1000), penalty_s: mine.penalty });
     this.page.innerHTML = `<div class="race-card" role="dialog" aria-label="Race result">
         <h2>${mine.place === 1 ? 'You win!' : `You finished P${mine.place}`}</h2>
         <div class="race-sub">${LEVEL_NAME[o.config.level]} &middot; ${o.config.laps === 1 ? '1 lap' : `${o.config.laps} laps`}</div>
         <table class="race-results"><thead><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr></thead><tbody>
         ${res.map((r) => `<tr class="${r.id ? '' : 'you'}" style="--car:${slotColor(r.id)}"><td>${r.place}</td><td><i></i><span${r.id ? ' data-no-i18n' : ''}>${this.name(r.id)}</span></td>
-          <td>${r.place === 1 ? raceTime(r.time * 1000) : `+${(r.time - res[0].time).toFixed(3)}`}</td><td>${raceTime(r.best === null ? null : r.best * 1000)}</td></tr>`).join('')}</tbody></table>
+          <td>${r.place === 1 ? raceTime(r.time * 1000) : `+${(r.time - res[0].time).toFixed(3)}`}${penaltyTag(r.penalty)}</td><td>${raceTime(r.best === null ? null : r.best * 1000)}</td></tr>`).join('')}</tbody></table>
         <div class="race-actions"><button class="home-cta" type="button" data-act="again">Race again</button><button class="home-cta ghost" type="button" data-act="home">Change race</button></div>
       </div>`;
     this.page.classList.remove('hidden');

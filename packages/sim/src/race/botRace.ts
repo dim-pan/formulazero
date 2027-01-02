@@ -13,11 +13,11 @@ import type { CarParams } from '../params';
 import { inZones, type EnergyPlan } from '../strategy';
 import { gridPose, sideOf } from '../track/grid';
 import type { TrackGround } from '../track/ground';
-import { planTimes } from '../track/limits';
+import { limitsPenaltyMs, planTimes, PUSHED_S } from '../track/limits';
 import type { RaceDriver } from '../track/raceDriver';
 import { collideWalls } from '../track/walls';
 import { Battery } from './battery';
-import { bump } from './bump';
+import { bump, touching } from './bump';
 import { cornersOf, nextCorner, type Corner } from './corners';
 import { Follower, type Mark } from './follower';
 import { Spin, roadSide } from './spin';
@@ -41,7 +41,7 @@ const ASIDE = 1.5, OFF_ROAD = 1.2, HIT = 1.5, SLIDES = 0.57, WRONG_WAY = 0.5; //
 const STUCK_V = 3, STUCK_FOR = 2.5, LOST_FOR = 6; // m/s, s: a rival going nowhere, or off the road this long, is put back
 const JOIN_NEAR: readonly [number, number] = [-2.5, 6]; // s behind and ahead of a player who has crashed within which a rival may get caught up in it
 const JOIN_AFTER: readonly [number, number] = [0.8, 5]; // s later
-const AFTER = 5; // s the race runs on once the player has finished
+const AFTER = 5; // s the race runs on once the player has finished, or as long as their penalty: whoever is still out then is behind them
 const COOL = 0.6, COOL_FOR = 9; // share of full speed after the flag, and s to ease down to it
 const WAKE_EVERY = 1 / 50, WAKE_EASE = 0.25; // s between looks at who is in whose wake, and s to feel it come and go
 const TACTICS = 6; // s after the start before anyone thinks further than the car in front
@@ -59,6 +59,8 @@ const TOW_LEFT = 0.3; // share of the player's own slipstream that one they sit 
 const RUN_FOR = 5; // s on which it counts to keep the speed it has over the player
 const CLEAR_BY = 2; // m ahead of the player that makes a pass
 const SHY = { brake: 0.45, steer: 0.08, across: 11, stays: 0.4 }; // the most it does to stay clear of the player: share of the brakes, rad of steering, m/s^2 across the road; and how much of that before it comes no further over
+const GUESS = 0.08, GUESS_MOST = 1.02; // pace more where the driver has not practised (player-made tracks): its plan there is that much slower, and the most of it
+const GUESS_OWN = 0.95; // the most for a level that rides flat out all race: any quicker and they slide off linked corners
 const PACE_TIMES = 0.85; // the gaps are counted at this pace
 
 export type Phase = 'grid' | 'lights' | 'race' | 'over';
@@ -104,7 +106,8 @@ interface Rival extends Racer {
 
 export interface Standing { id: number; place: number; gap: number | null; finished: number | null; best: number | null; laps: number; down: boolean }
 
-export interface Result { id: number; place: number; time: number; best: number | null; spins: number; estimated: boolean }
+/** `time`: with the penalty, s, in it. */
+export interface Result { id: number; place: number; time: number; penalty: number; best: number | null; spins: number; estimated: boolean }
 
 export interface RaceSetup {
   ground: TrackGround;
@@ -156,6 +159,11 @@ export class BotRace {
   private readonly longest: number; // s of the longest straight
   private readonly cool: RaceDriver; // drives the player's car after the flag
   private clock = 0;
+  private strikes = 0; // the player's, for track limits and barriers, and the corners they cut
+  private cuts = 0;
+  private pending = false; // the last strike may yet be taken back
+  private excused = false; // the last one did not count, as a rival had just hit them
+  private hitAt = -Infinity; // when a rival last ran into the player
   private go: number;
   private owed = 0;
   private wakeAt = 0;
@@ -175,7 +183,8 @@ export class BotRace {
   constructor(private readonly o: RaceSetup) {
     const { ground, params, driver, player } = o;
     this.rnd = random(o.seed);
-    this.spec = LEVEL[o.level];
+    const level = LEVEL[o.level], more = (pace: number) => (driver.practised ? pace : Math.min(level.own ? GUESS_OWN : GUESS_MOST, pace + GUESS));
+    this.spec = { ...level, pace: [more(level.pace[0]), more(level.pace[1])], start: more(level.start) };
     this.length = ground.length;
     this.box = Math.floor(o.rivals / 2);
     this.pack = new Pack(this.spec, o.rivals, this.rnd);
@@ -354,6 +363,31 @@ export class BotRace {
   /** The player has gone back over the line they had crossed already: that lap is counted, and is not timed again. */
   get repeats(): boolean { return Math.floor(this.furthest / this.length) > Math.floor(this.player.progress / this.length); }
 
+  /** The player has left the track or leans on a barrier: a strike, as in races online. False: it does not count, as a rival has just hit them. */
+  breach(): boolean {
+    if (this.pending || this.held || this.player.finished !== null) return false;
+    this.excused = this.time < this.hitAt + PUSHED_S;
+    if (this.excused) return false;
+    this.strikes++;
+    return this.pending = true;
+  }
+  /** That strike stands: how many there are now, 0 if there was none. `cut`: it gained them time too, which counts even after a knock. */
+  stand(cut = false): number {
+    if (cut && this.excused) this.strikes++;
+    else if (!this.pending) return 0;
+    this.pending = this.excused = false;
+    if (cut) this.cuts++;
+    return this.strikes;
+  }
+  /** It was a spin or a crash, and cost them enough. */
+  cancel(): void { this.excused = false; if (this.pending) { this.pending = false; this.strikes--; } }
+  /** Seconds added to the player's time for their strikes. */
+  get penalty(): number { return limitsPenaltyMs(this.strikes, this.cuts) / 1000; }
+  /** Race time it took the flag at, or is on course for, with the penalty. */
+  private ends(r: Racer): number { return (r.finished ?? this.time + Math.max(0.1, this.secondsTo(this.o.laps * this.length) - this.secondsTo(r.progress))) + (r.id ? 0 : this.penalty); }
+  /** What the order goes by: once the player is home, the same times as the result. */
+  private home(r: Racer): number { return this.final ? this.final.find((f) => f.id === r.id)!.time : r.finished === null && this.player.finished === null ? Infinity : this.ends(r); }
+
   /** The player put their own car back on the road (the reset key). */
   recovered(): void {
     const p = this.player;
@@ -472,7 +506,7 @@ export class BotRace {
     const p = this.player;
     this.time += dt;
     this.locate(p);
-    if (p.finished !== null) { if (this.time > p.finished + AFTER || this.racers.every((r) => r.finished !== null)) this.close(); }
+    if (p.finished !== null) { if (this.time > p.finished + Math.max(AFTER, this.penalty) || this.racers.every((r) => r.finished !== null)) this.close(); }
     else {
       const S = p.car.state, slow = Math.hypot(S.vel.x, S.vel.z) < 0.35 * this.o.driver.targetAt(p.s, 0.5) && this.time > 6;
       if (slow && this.slow <= 1 && this.slow + dt > 1) this.trouble(); // spun, or stuck in the gravel
@@ -595,18 +629,20 @@ this.means(r));
       const a = all[i], b = all[j];
       if (a.ghost || b.ghost) continue;
       if (squashed(a.car.state, b.car.state, this.foot)) { this.untouchable(a === p || b.progress < a.progress ? b : a, GIVES); continue; }
-      const v = p.car.forwardSpeed;
+      const v = p.car.forwardSpeed, t = a === p ? touching(a.car, b.car) : null, A = a.car.state.vel, B = b.car.state.vel;
+      const theirs = !!t && (A.x + B.x) * t.nx + (A.z + B.z) * t.nz > 0; // the rival moves into the player more than the player into it
       if (bump(a.car, b.car) <= 0 || a !== p) continue;
+      if (theirs) this.hitAt = this.time;
       p.gain = Math.max(0, p.gain - Math.max(0, v - p.car.forwardSpeed)); // speed won in the tow, and lost again
     }
   }
 
   /** The order now, leader first; gaps in seconds to the leader (null for the leader). */
   standings(): Standing[] {
-    const order = [...this.racers].sort((a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity) || b.progress - a.progress), first = order[0];
+    const order = [...this.racers].sort((a, b) => (this.home(a) === this.home(b) ? 0 : this.home(a) - this.home(b)) || b.progress - a.progress), first = order[0];
     return order.map((r, i) => ({
-      id: r.id, place: i + 1, finished: r.finished, best: r.laps.length ? Math.min(...r.laps) : null, laps: r.laps.length, down: !!r.spin,
-      gap: i === 0 ? null : r.finished !== null && first.finished !== null ? r.finished - first.finished : Math.max(0, this.gap(first, r)),
+      id: r.id, place: i + 1, finished: r.finished === null ? null : this.home(r), best: r.laps.length ? Math.min(...r.laps) : null, laps: r.laps.length, down: !!r.spin,
+      gap: i === 0 ? null : this.home(r) < Infinity ? this.home(r) - this.home(first) : Math.max(0, this.gap(first, r)),
     }));
   }
 
@@ -619,9 +655,8 @@ this.means(r));
   /** The result: those still on the road when it closed get the time they were on course for. */
   results(): Result[] {
     if (this.final) return this.final;
-    const total = this.o.laps * this.length;
     return this.racers
-      .map((r) => ({ id: r.id, time: r.finished ?? this.time + Math.max(0.1, this.secondsTo(total) - this.secondsTo(r.progress)), best: r.laps.length ? Math.min(...r.laps) : null, spins: r.spins, estimated: r.finished === null }))
+      .map((r) => ({ id: r.id, time: this.ends(r), penalty: r.id ? 0 : this.penalty, best: r.laps.length ? Math.min(...r.laps) : null, spins: r.spins, estimated: r.finished === null }))
       .sort((a, b) => a.time - b.time)
       .map((r, i) => ({ ...r, place: i + 1 }));
   }

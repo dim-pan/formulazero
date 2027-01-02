@@ -1121,7 +1121,9 @@ function recover() {
   prev = structuredClone(s);
   const cut = !!mp?.chargesCuts && limits.isCut(loc.s);
   onBarrier(barrier.reset());
-  if (limits.reset()) limitsBanner(mp?.limitsStand(cut) ?? 0, cut); // a reset mid-cut keeps the strike
+  const left = limits.reset();
+  if (left === 'kept' || (left && cut)) limitsBanner(mp?.limitsStand(cut) ?? 0, cut); // a reset mid-cut keeps the strike
+  else if (left) mp?.limitsCancel(); // a spin cost enough, as when driving back on
   audio.cutSurfaces();
   spray.clear();
   shaper.reset(); heldLast = null;
@@ -1281,6 +1283,7 @@ function tick(now: number) {
     if (acc < 2 * DT) prev = structuredClone(car.state);
     if (bots?.takes(DT)) { // after the flag nobody is driving it
       bots.step(DT, 0);
+      watchLimits(0); // settles a strike still open at the flag
       acc -= DT;
       steps++;
       continue;
@@ -1295,11 +1298,7 @@ function tick(now: number) {
     car.step(DT, { ...cmd, boost: input.boost, aeroMode, shiftUp, shiftDown, aeroZone: zone.aero, deploy: zone.deploy, superclipKw: zone.clip });
     const before = car.forwardSpeed;
     const hit = track ? collideWalls(car, track.ground) : 0;
-    if (track && !pilot && !trailer) {
-      const speed = Math.hypot(car.state.vel.x, car.state.vel.z);
-      onBarrier(barrier.update(hit, speed, DT));
-      onLimits(limits.update(tyresOff(car.state, params, track.ground), speed, DT, lapHere));
-    }
+    watchLimits(hit);
     if (others?.length) {
       if (collideCars(car, others) > 0) carHitAt = car.state.time;
       for (const o of others) { o.pos.x += o.vel.x * DT; o.pos.y += o.vel.y * DT; o.pos.z += o.vel.z * DT; }
@@ -1444,6 +1443,14 @@ function onBarrier(e: BarrierEvent) {
   if (!barrierStrike) return;
   barrierStrike = false;
   if (e === 'kept') limitsBanner(mp.limitsStand(), false, 'Barrier hit'); else mp.limitsCancel();
+}
+
+/** One physics step of the track limits and the barriers. `hit`: impact speed on a wall, m/s. */
+function watchLimits(hit: number) {
+  if (!track || pilot || trailer) return;
+  const speed = Math.hypot(car.state.vel.x, car.state.vel.z);
+  onBarrier(barrier.update(hit, speed, DT));
+  onLimits(limits.update(tyresOff(car.state, params, track.ground), speed, DT, lapHere));
 }
 
 function onLimits(e: LimitsEvents) {
@@ -1671,7 +1678,7 @@ async function startBotRace(config: NonNullable<typeof botRace>): Promise<void> 
   const line = racingLine(ground.data, stockParams, j && j.offsets.length === ground.n ? j.offsets : undefined);
   const toGrid = () => { reset(); prev = structuredClone(car.state); mp?.noteGridPlacement(); snaps.length = 0; };
   mp = bots = new BotSession({
-    config, scene: world.scene, hud: document.getElementById('hud')!, banners, ground, line, params: stockParams, car, toGrid,
+    config, scene: world.scene, hud: document.getElementById('hud')!, banners, ground, line, practice: j?.practice, params: stockParams, car, toGrid,
     tone: (kind) => audio.startTone(kind), bus: () => audio.bus, onHome: () => hud.onHome?.(), device: () => controls.device, event: trackEvent,
   });
   toGrid();

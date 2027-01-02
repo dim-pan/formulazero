@@ -17,7 +17,7 @@ describe('pack', () => {
   });
 
   it('rides harder when behind its place and waits when far ahead', () => {
-    for (const level of LEVELS) {
+    for (const level of LEVELS.filter((l) => !LEVEL[l].own)) {
       expect(ride(level, -4).pace).toBeGreaterThan(ride(level, 4).pace);
       expect(ride(level, -4).cruise).toBe(1);
       expect(ride(level, 20).cruise).toBeLessThan(0.6);
@@ -26,8 +26,11 @@ describe('pack', () => {
     }
   });
 
+  it('races for itself on hard: as quick wherever the player is', () => {
+    for (const gap of [-4, 1.5, 20]) expect(ride('hard', gap, true)).toEqual(ride('hard', 0));
+  });
   it('slows down for a player who has crashed, unless it is behind them', () => {
-    for (const level of LEVELS) {
+    for (const level of LEVELS.filter((l) => !LEVEL[l].own)) {
       expect(ride(level, 1.5, true).cruise).toBeLessThanOrEqual(0.6);
       expect(ride(level, -1.5, true).cruise).toBe(1);
     }

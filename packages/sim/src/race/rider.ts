@@ -5,7 +5,7 @@
 // hunts the player (hunt.ts) it pulls out of it to pass. The player is another matter than the rivals: it never touches them. It reads
 // where they are heading, keeps a way out, and gives up a place rather than lean on them (manners.ts makes sure of the rest).
 import type { Car, Controls } from '../car';
-import { clamp } from '../math';
+import { clamp, smooth01 } from '../math';
 import { footprint } from '../contact';
 import type { TrackGround } from '../track/ground';
 import type { RaceDriver } from '../track/raceDriver';
@@ -45,6 +45,9 @@ const DOWN_ROOM = 1.6; // m more round a car that has spun
 const OFF_FROM = 1, TIGHTER = 1.1, SPAN = 9, SPAN_TIME = 0.28, EASES = 24, EASES_MOST = 0.8, INSIDE_LEAST = 0.55; // off the line by more than this (m) it slows where its way is tighter by this much (judged over m, or s, either side), braking this hard, m/s^2, and to no less than this share of the plan: it cuts the rest (side by side with the player it cannot)
 const WIDE_BY = 0.9; // m more on the outside of a bend it takes flat out: the car runs that much wide of where it is steered, and the grass does the rest
 const EDGE = 1.25; // m its middle stays inside the white line when it leaves the racing line: a car's wheels stay off the grass
+const BARELY = 1 / 250; // 1/m, no bend tighter than this is taken flat out, however slowly the plan goes there
+const OFF_LINE = 0.07, OFF_BY: readonly [number, number] = [0.8, 2.5]; // share of its speed it gives up in a bend when this far (m) off the line that speed was learnt on
+const TURNS_ON = 0.15; // share of the brakes left to one that is already turning as hard as its tyres can: more, and it slides off the road
 const STEP = 0.8, STEPS = 7; // m between the lanes it weighs up, and how many each way
 const SWERVE = 2.8, PULLS_OUT = 4.2; // m/s across the road at most, and of a car that pulls out of the player's slipstream
 const FOLLOW_BRAKE = 18; // m/s^2 it counts on when closing up behind someone
@@ -72,7 +75,7 @@ const NARROWER = 0.5, FARTHER = 1.5; // m less and more than that gap it lets th
 const MINDS = 1.2; // s it stays with the side it picked, unless that is shut
 const SWINGS = 25; // m/s^2 a car's way across the road is started and stopped with: any harder and it steps out
 const RUN_UP = 8; // m/s^2 it counts on to drop back to the speed of the one it is towed by, when it means to pull out
-const DIVE = 0.02, POUNCE = 0.05, BOLDEST = 1.02; // extra pace of an attacker close behind someone, and the most any of this adds up to
+const DIVE = 0.02, POUNCE = 0.05, BOLDEST = 0.97, BOLDEST_GUESS = 1.02; // extra pace of an attacker close behind someone, and the most any of this adds up to
 const OVERTAKE = 1; // s behind someone within which the rules allow the extra electric power (battery.ts)
 const FLAT = 20; // m/s^2 to the side a car still takes flat out
 const BENDING = 0.6; // share of SWERVE left in a bend, where the tyres are busy
@@ -151,7 +154,7 @@ export class Rider {
     this.driver.pacing = (s) => {
       // On the inside of a bend the way round is tighter than the line's.
       const tight = this.side * -this.driver.bendAt(s);
-      return Math.min(this.limit, (this.driver.targetAt(s, Math.max(this.pace, Math.min(BOLDEST, this.pace + this.dive), this.free ? this.drives : 0) + this.over) + this.extra) * this.cruise * this.lift * Math.sqrt(clamp(1 - tight, 0.6, 1)));
+      return Math.min(this.limit, (this.driver.targetAt(s, Math.max(this.pace, Math.min(this.driver.practised ? BOLDEST : BOLDEST_GUESS, this.pace + this.dive), this.free ? this.drives : 0) + this.over) + this.extra) * this.cruise * this.lift * (1 - OFF_LINE * smooth01((Math.max(Math.abs(this.side), Math.abs(this.real)) - OFF_BY[0]) / (OFF_BY[1] - OFF_BY[0])) * Math.min(1, Math.abs(this.driver.bendAt(s)) / BARELY)) * Math.sqrt(clamp(1 - tight, 0.6, 1)));
     };
   }
 
@@ -264,7 +267,7 @@ export class Rider {
   /** How much quicker than planned it may be here, with speed from a tow: as long as it can still brake for what comes. */
   private carry(s: number): number {
     const pace = this.pace + this.over, here = this.driver.targetAt(s, pace), a = TOW_BRAKE;
-    const flat = Math.max(STRAIGHT, FLAT / (here * here));
+    const flat = Math.max(STRAIGHT, Math.min(BARELY, FLAT / (here * here)));
     let most = here * (1 + TOW_OVER);
     for (let d = 0; d <= 60; d += 15) if (Math.abs(this.driver.bendAt(s + d)) > flat) return 0;
     // Back at the planned speed by the next bend that needs it: until there the road takes as much as it has.
@@ -420,7 +423,9 @@ export class Rider {
     const wants = Math.sign(to) * Math.min(most, Math.sqrt(2 * SWINGS * Math.abs(to)));
     this.slide += clamp(wants - this.slide, -SWINGS * dt, SWINGS * dt);
     this.side = Math.abs(to) < 0.02 && Math.abs(this.slide) < 0.2 ? this.lane : this.side + this.slide * dt;
-    return this.driver.drive(this.car);
+    const cmd = this.driver.drive(this.car), turning = Math.min(1, Math.abs(this.car.state.gForce.z * 9.81) / this.driver.grips(v));
+    if (this.limit < this.driver.targetAt(s, this.pace)) cmd.brake = Math.min(cmd.brake, Math.max(TURNS_ON, Math.sqrt(1 - turning * turning))); // braking for a car ahead, not for the corner
+    return cmd;
   }
 
   /** The player is too near for it to come any further over: it keeps to where it is on the road. */

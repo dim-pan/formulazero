@@ -7,8 +7,11 @@ export const RIVAL_COUNTS = [2, 4] as const;
 export type RivalCount = (typeof RIVAL_COUNTS)[number];
 
 export interface LevelSpec {
-  /** Slowest and quickest the rivals ride, as RaceDriver paces (1: as fast as the driver dares). */
+  /** Slowest and quickest the rivals ride, as RaceDriver paces (1: all that practice has shown the corners will take). On lap times easy tops out
+   *  near our median player and medium near the quickest quarter; hard rides its own race, near the quickest tenth, and hardly waits. */
   pace: readonly [number, number];
+  /** They race for themselves, flat out: no places around the player to keep, and no easing off to be caught. */
+  own?: boolean;
   /** Their pace until they have seen how quick the player is. */
   start: number;
   /** Seconds ahead of the player where a rival starts to wait, where it waits most, and its share of full speed then. */
@@ -37,7 +40,7 @@ export interface LevelSpec {
 }
 
 export const LEVEL: Record<Level, LevelSpec> = {
-  easy: { pace: [0.5, 0.86], start: 0.68, wait: [2.5, 7, 0.42], finish: -0.7, join: 0.55, slips: 0.6, slipFalls: 0.25, reaction: [0.35, 0.7], defence: { often: 0.4, full: 0.55, sight: 0.35, push: 0 }, hunt: { dares: 0.45, rest: [7, 13], edge: 0.3 }, nerve: { commits: 0.4, late: 1 }, battery: { saves: 0.5, least: 0.03, guards: 0.5, recovers: 0.01 } },
-  medium: { pace: [0.56, 0.96], start: 0.8, wait: [3.5, 9, 0.5], finish: 0.3, join: 0.45, slips: 0.35, slipFalls: 0.2, reaction: [0.22, 0.45], defence: { often: 0.7, full: 0.8, sight: 0.6, push: 0.03 }, hunt: { dares: 0.95, rest: [0.5, 1.5], edge: 0.1 }, nerve: { commits: 0.75, late: 3 }, battery: { saves: 0.75, least: 0.09, guards: 0.4, recovers: 0.016 } },
-  hard: { pace: [0.66, 1.02], start: 0.9, wait: [6, 14, 0.65], finish: 0.5, join: 0.25, slips: 0.15, slipFalls: 0.15, reaction: [0.15, 0.3], defence: { often: 0.95, full: 1, sight: 1, push: 0.045 }, hunt: { dares: 1, rest: [0, 0.5], edge: 0.04 }, nerve: { commits: 0.95, late: 5 }, battery: { saves: 0.85, least: 0.12, guards: 0.25, recovers: 0.024 } },
+  easy: { pace: [0.5, 0.74], start: 0.62, wait: [2.5, 7, 0.42], finish: -0.7, join: 0.55, slips: 0.6, slipFalls: 0.25, reaction: [0.35, 0.7], defence: { often: 0.4, full: 0.55, sight: 0.35, push: 0 }, hunt: { dares: 0.45, rest: [7, 13], edge: 0.3 }, nerve: { commits: 0.4, late: 1 }, battery: { saves: 0.5, least: 0.03, guards: 0.5, recovers: 0.01 } },
+  medium: { pace: [0.56, 0.87], start: 0.77, wait: [3.5, 9, 0.5], finish: 0.3, join: 0.45, slips: 0.35, slipFalls: 0.2, reaction: [0.22, 0.45], defence: { often: 0.7, full: 0.8, sight: 0.6, push: 0.03 }, hunt: { dares: 0.95, rest: [0.5, 1.5], edge: 0.1 }, nerve: { commits: 0.75, late: 3 }, battery: { saves: 0.75, least: 0.09, guards: 0.4, recovers: 0.016 } },
+  hard: { pace: [0.9, 0.96], own: true, start: 0.95, wait: [30, 60, 0.8], finish: 0.5, join: 0.25, slips: 0.15, slipFalls: 0.15, reaction: [0.15, 0.3], defence: { often: 0.95, full: 1, sight: 1, push: 0.045 }, hunt: { dares: 1, rest: [0, 0.5], edge: 0.04 }, nerve: { commits: 0.95, late: 5 }, battery: { saves: 0.85, least: 0.12, guards: 0.25, recovers: 0.024 } },
 };

@@ -166,11 +166,11 @@ export class TrackLimits {
     return !!this.planS && this.planS(this.entryS, s) - this.offS >= LIMITS_CUT_S;
   }
 
-  /** Forget the excursion in progress (respawn, rewind); true when it had already breached. */
-  reset(): boolean {
-    const breached = this.off && this.flagged;
+  /** Forget the excursion in progress (respawn, rewind); how it ended if it had breached: `kept` its speed, or `lost` over half of it. */
+  reset(): 'kept' | 'lost' | null {
+    const ended = !this.off || !this.flagged ? null : this.minSpeed >= this.entrySpeed * LIMITS_SLOWED ? 'kept' : 'lost';
     this.off = this.flagged = false;
     this.offS = 0;
-    return breached;
+    return ended;
   }
 }

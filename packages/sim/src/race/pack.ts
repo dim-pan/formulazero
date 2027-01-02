@@ -16,6 +16,7 @@ const YIELD = 0.07; // pace off for one that is ahead of the player but belongs 
 const FINISH_SPREAD = 0.35; // s between the wanted places at the flag, front to back
 const SETTLE = 6; // s after the start before anyone rides to a place
 const FAR = 15; // s beyond the longest wait where they all but stop
+const OWN_SPREAD = 0.01; // pace between one rival that races for itself and the next, so that they are not all alike
 const WAITING = 0.6; // share of full speed while the player is down or getting going again
 
 export class Pack {
@@ -41,7 +42,7 @@ export class Pack {
   }
 
   /** Rival i, `gap` s ahead of the player, is on its way back behind them: it does not fight for the place. */
-  yields(i: number, gap: number): boolean { return this.want[i] < 0 && gap > 0; }
+  yields(i: number, gap: number): boolean { return !this.spec.own && this.want[i] < 0 && gap > 0; }
 
   /** Now and then two neighbours in the order trade places: ahead of the player, behind, or either side of them. */
   update(t: number, keep: (k: number) => boolean = () => false): void {
@@ -62,6 +63,7 @@ export class Pack {
   ride(i: number, gap: number, t: number, left: number, down: boolean, dt: number, aim: number | null = null): { pace: number; cruise: number } {
     const { spec } = this, [slow, quick] = spec.pace;
     if (t < SETTLE) return { pace: spec.start, cruise: 1 };
+    if (spec.own) return { pace: quick - OWN_SPREAD * i, cruise: 1 };
     const rank = this.want.filter((w) => w > this.want[i]).length, last = (this.want.length - 1) / 2;
     const flag = spec.finish + (last - rank) * (FINISH_SPREAD / Math.max(last, 0.5)) * 0.5;
     const place = aim ?? this.want[i], want = place + (Math.max(flag, aim ?? -Infinity) - place) * smooth01((0.7 - left) / 0.3);

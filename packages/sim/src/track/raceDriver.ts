@@ -14,29 +14,42 @@ import type { TrackGround } from './ground';
 import type { RacingLine } from './racingLine';
 
 // Driver tuning: estimates, tuned on the lap test (raceDriver.test.ts).
-const LOOK_MIN = 3, LOOK_TIME = 0.25; // pure-pursuit look-ahead, m + s * speed
-const REAR_SLIP_EASE = 0.9; // rear slip, fraction of peak, where the driver starts to ease the pedals
-const TRAIL_SLIP_EASE = 0.6; // same, for releasing the brake
+interface Style {
+  look: readonly [number, number]; // pure-pursuit look-ahead, m + s * speed
+  rearEase: number; // rear slip, fraction of peak, where the driver starts to ease the pedals
+  trailEase: number; // same, for releasing the brake
+  counter: number; // extra steer per rad of rear-over-front slip
+  brakeGrip: number; // fraction of tyre peak (and brake torque) used under braking
+  clA: number; // m^2, corner-mode wing + floor downforce it counts on
+  kerb: number; // car centre past the white line, fraction of the kerb width (outside wheels on it)
+  inside: number; // m the car's centre stays inside the white line without a kerb
+}
+/** One that has never seen the track, and one that has practised there: tuned by a search over the built-in circuits, on the line of cleanLine. */
+const STRANGER: Style = { look: [3, 0.25], rearEase: 0.9, trailEase: 0.6, counter: 0.5, brakeGrip: 0.85, clA: 6.5, kerb: 0.45, inside: 0.8 };
+const LOCAL: Style = { look: [3.2, 0.15], rearEase: 0.95, trailEase: 0.5, counter: 0.4, brakeGrip: 0.835, clA: 5, kerb: 0.25, inside: 0.87 };
 const STEER_RATE = 2.5; // road-wheel rad/s
-const COUNTER_GAIN = 0.5; // extra steer per rad of rear-over-front slip
 const BALANCE_THROTTLE = 0.4; // throttle held while the rear is sliding
-const KERB_USE = 0.45; // car centre past the white line, fraction of the kerb width (outside wheels on it)
 const KERB_TAPER = 20; // m over which the line comes off the end of a kerb
-const kerbUse = (kerb: number) => (kerb > 0.3 ? KERB_USE * Math.min(kerb, 2) : -0.8); // no kerb: 0.8 m inside
+const kerbUse = (kerb: number, { kerb: use, inside }: Style) => (kerb > 0.3 ? use * Math.min(kerb, 2) : -inside);
 const RELAX_SPAN = 10, RELAX_ITERS = 1500, RELAX_STEP = 0.05; // line smoothing: m, iterations, gain
+const CLEAN_SPAN = 9.5, CLEAN_MOST = 4, CLEAN_STEP = 0.1 / CLEAN_MOST, WALL_ROOM = 1.6; // the same for a driver who has practised: m, most weight of a bunched-up sample, gain, and m from the car's centre to a barrier
 const HAIRPIN_R = 10, HAIRPIN_SPAN = 16; // m, a bend this tight over this far either side is a hairpin
 const HAIRPIN_HOLD = 40; // m either side of one where the given line is kept
 const LAT_GRIP = 0.95; // fraction of tyre peak used in corners
-const BRAKE_GRIP = 0.85; // fraction of tyre peak (and brake torque) used under braking
 const CURV_SPAN = 10; // m either side for the curvature circle
 const VERT_SPAN = 8; // m either side for the road's vertical curvature
-const CL_A = 6.5; // m^2, corner-mode wing + floor downforce (from the aero params, rounded)
 const REGEN_W = 350e3; // W, MGU-K power limit (FIA 2026 regulations)
 const PACES = Array.from({ length: 13 }, (_, i) => 0.5 + i * 0.05); // plans kept ready for riders of different speeds
+
+/** m between the values of RaceDriverOptions.practice. */
+export const PRACTICE_STEP = 20;
 
 export interface RaceDriverOptions {
   /** Fraction of the planned corner speed the driver commits to (1 = the QSS limit). */
   readonly pace: number;
+  /** What practice has taught it here: share of the planned corner speed to carry, each PRACTICE_STEP m round the lap (scripts/track/practice.ts).
+   *  Without it the driver plays safe. */
+  readonly practice?: readonly number[];
 }
 
 export class RaceDriver {
@@ -56,6 +69,11 @@ export class RaceDriver {
   private rearPeak: number;
   /** The most the tyres hold round a bend this tight (1/m), on the level, m/s. */
   readonly holds: (tight: number) => number;
+  /** The most the tyres give sideways at speed v, m/s^2. */
+  readonly grips: (v: number) => number;
+  /** It has practised on this track. */
+  readonly practised: boolean;
+  private style: Style;
   /** Speed plans by pace (PACES), shared by every copy of this driver. */
   private plans: Float64Array[] = [];
   private planFor: (pace: number) => Float64Array;
@@ -67,9 +85,11 @@ export class RaceDriver {
   constructor(private ground: TrackGround, line: RacingLine, params: CarParams, opts: Partial<RaceDriverOptions> = {}) {
     const D = ground.data, n = ground.n;
     this.pace = opts.pace ?? 0.97;
+    const learnt = opts.practice?.length ? opts.practice : null, style = this.style = learnt ? LOCAL : STRANGER;
+    this.practised = !!learnt;
     // The fitted line has metre-scale kinks a real car cannot follow: relax it into a minimum-curvature
     // line that stays inside the white lines (outside wheels on the kerbs).
-    const off = relaxLine(D, Float64Array.from(line.offset));
+    const off = (learnt ? cleanLine : relaxLine)(D, Float64Array.from(line.offset), style);
     this.offset = off;
     this.lx = new Float64Array(n);
     this.lz = new Float64Array(n);
@@ -82,8 +102,8 @@ export class RaceDriver {
     // Speed: the QSS plan, capped where the smoothed line is tighter than the plan assumed, with braking
     // back from each cap at the grip the downforce gives at that speed.
     const A = params.aero, mu = params.front.tyre.mu0, m = params.mass, g = 9.81;
-    const q = (0.5 * A.rho * CL_A) / m, drag = (0.5 * A.rho * A.corner.cdA) / m;
-    const brakeCap = (BRAKE_GRIP * params.brakes.maxTorque) / params.rear.tyre.radius / m;
+    const q = (0.5 * A.rho * style.clA) / m, drag = (0.5 * A.rho * A.corner.cdA) / m;
+    const brakeCap = (style.brakeGrip * params.brakes.maxTorque) / params.rear.tyre.radius / m;
     const k = Math.max(1, Math.round(CURV_SPAN / D.step));
     let kap = new Float64Array(n), bend = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -95,15 +115,22 @@ export class RaceDriver {
     }
     kap = boxFilter(kap, Math.max(1, Math.round(4 / D.step)));
     this.bend = bend = boxFilter(bend, Math.max(1, Math.round(4 / D.step)));
-    const ml = LAT_GRIP * mu, mb = BRAKE_GRIP * mu;
+    const ml = LAT_GRIP * mu, mb = style.brakeGrip * mu;
     // Vertical curvature (+ in a dip): a crest takes load off the tyres, v^2 * kv of it.
     const kv = Math.max(1, Math.round(VERT_SPAN / D.step));
     const hs = boxFilter(Float64Array.from(D.h), kv);
     const vert = Float64Array.from(hs, (_, i) => (hs[(i + kv) % n] - 2 * hs[i] + hs[(i - kv + n) % n]) / (kv * D.step) ** 2);
+    const knows = Float64Array.from(kap, (_, i) => {
+      if (!learnt) return 1;
+      const f = (i * D.step) / PRACTICE_STEP, j = Math.floor(f), m = learnt.length;
+      return learnt[j % m] * (1 - f + j) + learnt[(j + 1) % m] * (f - j);
+    });
+    const near = Math.round(60 / D.step), top = Float64Array.from(kap, (_, i) => { let m = 0; for (let j = -near; j <= near; j++) m = Math.max(m, line.speed[(i + j + n) % n]); return m; }); // the line it was planned on is not quite this one
     this.planFor = (pace) => {
       const speed = Float64Array.from(line.speed, (vp, i) => {
         const qv = q + vert[i]; // v^2 k = mu (g + (q + kv) v^2)
         const cap = kap[i] > ml * qv ? Math.sqrt((ml * g) / (kap[i] - ml * qv)) : Infinity;
+        if (learnt && kap[i] > 1 / 800) return Math.min(cap * pace * knows[i], top[i]);
         return Math.min(kap[i] > 1 / 800 ? vp * pace : vp, cap); // pace is the margin kept in corners only
       });
       for (let pass = 0; pass < 2; pass++) {
@@ -120,6 +147,7 @@ export class RaceDriver {
       }
       return speed;
     };
+    this.grips = (v) => ml * (g + q * v * v);
     this.holds = (k) => (k > ml * q ? Math.sqrt((ml * g) / (k - ml * q)) : Infinity);
     this.speed = this.planFor(this.pace);
     const t = params.front.tyre;
@@ -176,7 +204,7 @@ export class RaceDriver {
     const v = Math.max(car.forwardSpeed, 0);
 
     // Pure pursuit on the racing line; a longer look at speed keeps the car calm on the straights.
-    const look = LOOK_MIN + LOOK_TIME * v;
+    const { style } = this, look = style.look[0] + style.look[1] * v;
     const to = this.aim(tp.s + look);
     const rel = qRotate(qConj(S.rot), v3(to.x - S.pos.x, 0, to.z - S.pos.z));
     const alpha = Math.atan2(-rel.z, rel.x);
@@ -190,7 +218,7 @@ export class RaceDriver {
       steer = Math.max(zeroSlip - this.peakSlip, Math.min(zeroSlip + this.peakSlip, steer));
       // Catch the rear: when it slips more than the front, steer into the slide.
       const over = Math.abs(aR) - Math.abs(aF);
-      if (over > 0) steer -= Math.sign(aR) * COUNTER_GAIN * over;
+      if (over > 0) steer -= Math.sign(aR) * style.counter * over;
     }
     steer = Math.max(-0.3, Math.min(0.3, steer));
     // Hands have a finite speed: a smooth input keeps the rear settled through direction changes.
@@ -206,8 +234,8 @@ export class RaceDriver {
     // balancing throttle rather than lifting (lift-off oversteer), easing the throttle if it is the cause.
     const rearUse = Math.abs(aR) / this.rearPeak;
     const easeOf = (from: number) => Math.max(0, Math.min(1, (rearUse - from) / (1 - from)));
-    brake *= 1 - easeOf(TRAIL_SLIP_EASE);
-    const ease = easeOf(REAR_SLIP_EASE);
+    brake *= 1 - easeOf(style.trailEase);
+    const ease = easeOf(style.rearEase);
     if (ease > 0) throttle = brake > 0 ? 0 : Math.max(BALANCE_THROTTLE * ease, Math.min(throttle, 1 - ease));
     // Pedal rates: hit the brake hard, release it progressively (trail), squeeze the throttle on.
     const r = (cur: number, to: number, up: number, down: number) =>
@@ -221,7 +249,7 @@ export class RaceDriver {
     const g = S.gear;
     const lowerRpm = g > 1 ? (S.rpm * ratios[g - 2]) / ratios[g - 1] : Infinity;
     const pt = car.params.powertrain;
-    const shiftDown = this.brake > 0.2 && rearUse < REAR_SLIP_EASE && lowerRpm < pt.autoUpRpm;
+    const shiftDown = this.brake > 0.2 && rearUse < style.rearEase && lowerRpm < pt.autoUpRpm;
     const shiftUp = this.brake === 0 && S.rpm > pt.autoUpRpm && g < ratios.length;
     return { steer, throttle: this.throttle, brake: this.brake, shiftUp, shiftDown };
   }
@@ -236,8 +264,38 @@ function boxFilter(a: Float64Array, r: number): Float64Array<ArrayBuffer> {
   });
 }
 
+/** How far past the white line the car's centre may go, m, left and right. */
+function roadEdges(D: TrackGround['data'], style: Style): [Float64Array, Float64Array] {
+  const n = D.x.length;
+  // Road edges for the line: the kerb's extra width ends gradually, not in one sample, so the car is
+  // already coming off it where it stops.
+  const taper = Math.max(1, Math.round(KERB_TAPER / D.step));
+  const edge = (kerb: number[]) => {
+    const raw = Float64Array.from(kerb, (k) => kerbUse(k, style));
+    return Float64Array.from(raw, (_, i) => {
+      let m = raw[i];
+      for (let k = 1; k <= taper; k++) m = Math.min(m, raw[(i + k) % n] + (raw[i] - raw[(i + k) % n]) * (k / taper), raw[(i - k + n) % n] + (raw[i] - raw[(i - k + n) % n]) * (k / taper));
+      return m;
+    });
+  };
+  return [edge(D.kerbL), edge(D.kerbR)];
+}
+
+/** Gain of the descent at each sample. Round a hairpin tighter than the smoothing span it gets stuck on the inside: keep the given line there. */
+function hairpinHolds(D: TrackGround['data'], step: number): Float64Array {
+  const n = D.x.length;
+  const gain = new Float64Array(n).fill(step), c = Math.round(HAIRPIN_SPAN / D.step), hold = Math.round(HAIRPIN_HOLD / D.step);
+  for (let i = 0; i < n; i++) {
+    const a = (i - c + n) % n, b = (i + c) % n;
+    const ux = D.x[i] - D.x[a], uz = D.z[i] - D.z[a], vx = D.x[b] - D.x[i], vz = D.z[b] - D.z[i];
+    if ((Math.hypot(ux, uz) + Math.hypot(vx, vz)) / 2 > HAIRPIN_R * Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz))) continue;
+    for (let j = -hold; j <= hold; j++) gain[(i + j + n) % n] = 0;
+  }
+  return gain;
+}
+
 /** Minimum-curvature relaxation: gradient descent on the summed squared second difference, clamped to the road. */
-function relaxLine(D: TrackGround['data'], off: Float64Array): Float64Array<ArrayBuffer> {
+function relaxLine(D: TrackGround['data'], off: Float64Array, style: Style): Float64Array<ArrayBuffer> {
   const n = off.length, k = Math.max(1, Math.round(RELAX_SPAN / D.step));
   const nx = new Float64Array(n), nz = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -245,27 +303,9 @@ function relaxLine(D: TrackGround['data'], off: Float64Array): Float64Array<Arra
     const tx = D.x[b] - D.x[a], tz = D.z[b] - D.z[a], l = Math.hypot(tx, tz);
     nx[i] = -tz / l; nz[i] = tx / l;
   }
-  // Road edges for the line: the kerb's extra width ends gradually, not in one sample, so the car is
-  // already coming off it where it stops.
-  const taper = Math.max(1, Math.round(KERB_TAPER / D.step));
-  const edge = (kerb: number[]) => {
-    const raw = Float64Array.from(kerb, (k) => kerbUse(k));
-    return Float64Array.from(raw, (_, i) => {
-      let m = raw[i];
-      for (let k = 1; k <= taper; k++) m = Math.min(m, raw[(i + k) % n] + (raw[i] - raw[(i + k) % n]) * (k / taper), raw[(i - k + n) % n] + (raw[i] - raw[(i - k + n) % n]) * (k / taper));
-      return m;
-    });
-  };
-  const eL = edge(D.kerbL), eR = edge(D.kerbR);
+  const [eL, eR] = roadEdges(D, style);
   const limL = Float64Array.from(eL, (e, i) => D.halfWidth[i] + e), limR = Float64Array.from(eR, (e, i) => D.halfWidth[i] + e);
-  // Round a hairpin tighter than the smoothing span this descent gets stuck on the inside: keep the given line there.
-  const gain = new Float64Array(n).fill(RELAX_STEP), c = Math.round(HAIRPIN_SPAN / D.step), hold = Math.round(HAIRPIN_HOLD / D.step);
-  for (let i = 0; i < n; i++) {
-    const a = (i - c + n) % n, b = (i + c) % n;
-    const ux = D.x[i] - D.x[a], uz = D.z[i] - D.z[a], vx = D.x[b] - D.x[i], vz = D.z[b] - D.z[i];
-    if ((Math.hypot(ux, uz) + Math.hypot(vx, vz)) / 2 > HAIRPIN_R * Math.abs(Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz))) continue;
-    for (let j = -hold; j <= hold; j++) gain[(i + j + n) % n] = 0;
-  }
+  const gain = hairpinHolds(D, RELAX_STEP);
   const o = Float64Array.from(off);
   const px = new Float64Array(n), pz = new Float64Array(n), lx = new Float64Array(n), lz = new Float64Array(n);
   for (let it = 0; it < RELAX_ITERS; it++) {
@@ -279,6 +319,43 @@ function relaxLine(D: TrackGround['data'], off: Float64Array): Float64Array<Arra
       const gx = lx[a] + lx[b] - 2 * lx[i], gz = lz[a] + lz[b] - 2 * lz[i];
       o[i] = Math.max(-limL[i], Math.min(limR[i], o[i] - gain[i] * (gx * nx[i] + gz * nz[i])));
     }
+  }
+  return o;
+}
+
+/** The same for a driver who has practised, by the bend alone: the second difference across the path, per metre driven. Along the path the samples bunch up
+ *  on the inside of a turn, and minding that, as relaxLine does, keeps the line off the apex. Stays clear of the barriers too. */
+function cleanLine(D: TrackGround['data'], off: Float64Array, style: Style): Float64Array<ArrayBuffer> {
+  const n = off.length, k = Math.max(1, Math.round(CLEAN_SPAN / D.step)), nx = new Float64Array(n), nz = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = (i - 1 + n) % n, b = (i + 1) % n, tx = D.x[b] - D.x[a], tz = D.z[b] - D.z[a], l = Math.hypot(tx, tz);
+    nx[i] = -tz / l; nz[i] = tx / l;
+  }
+  const [eL, eR] = roadEdges(D, style), gain = hairpinHolds(D, CLEAN_STEP);
+  const limL = Float64Array.from(eL, (e, i) => Math.min(D.halfWidth[i] + e, D.wallL[i] - WALL_ROOM)), limR = Float64Array.from(eR, (e, i) => Math.min(D.halfWidth[i] + e, D.wallR[i] - WALL_ROOM));
+  const o = Float64Array.from(off), y = Float64Array.from(off), moved = new Float64Array(n);
+  const px = new Float64Array(n), pz = new Float64Array(n), lx = new Float64Array(n), lz = new Float64Array(n);
+  let pull = 1;
+  for (let it = 0; it < RELAX_ITERS; it++) {
+    for (let i = 0; i < n; i++) { px[i] = D.x[i] + nx[i] * y[i]; pz[i] = D.z[i] + nz[i] * y[i]; }
+    for (let i = 0; i < n; i++) {
+      const a = (i - k + n) % n, b = (i + k) % n, tx = px[b] - px[a], tz = pz[b] - pz[a], l = Math.hypot(tx, tz) || 1;
+      const across = ((px[a] + px[b] - 2 * px[i]) * -tz + (pz[a] + pz[b] - 2 * pz[i]) * tx) / l;
+      const w = Math.min(CLEAN_MOST, ((2 * k * D.step) / l) ** 3);
+      lx[i] = (w * across * -tz) / l; lz[i] = (w * across * tx) / l;
+    }
+    let back = 0;
+    for (let i = 0; i < n; i++) {
+      const a = (i - k + n) % n, b = (i + k) % n, was = o[i];
+      const gx = lx[a] + lx[b] - 2 * lx[i], gz = lz[a] + lz[b] - 2 * lz[i];
+      o[i] = Math.max(-limL[i], Math.min(limR[i], y[i] - gain[i] * (gx * nx[i] + gz * nz[i])));
+      moved[i] = o[i] - was;
+      back += (y[i] - o[i]) * moved[i];
+    }
+    // Momentum (accelerated descent), dropped when it runs uphill.
+    const next = back > 0 ? 1 : (1 + Math.sqrt(1 + 4 * pull * pull)) / 2, m = back > 0 ? 0 : (pull - 1) / next;
+    for (let i = 0; i < n; i++) y[i] = o[i] + m * moved[i];
+    pull = next;
   }
   return o;
 }
