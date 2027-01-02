@@ -38,6 +38,8 @@ export interface BotSessionOptions {
   banners: Banners;
   ground: TrackGround;
   line: RacingLine;
+  /** How fast the rivals have learnt to take this track's corners (raceline.json). */
+  practice?: readonly number[];
   params: CarParams;
   car: Car;
   /** Puts the player's car in the race's grid box (gridBox). */
@@ -85,7 +87,7 @@ export class BotSession {
 
   constructor(private readonly o: BotSessionOptions) {
     this.params = structuredClone(o.params); // the rivals keep the stock car whatever the player tunes
-    this.driver = new RaceDriver(o.ground, o.line, this.params);
+    this.driver = new RaceDriver(o.ground, o.line, this.params, { practice: o.practice });
     this.rivals = new Rivals(o.scene, this.params, o.hud, o.config.rivals);
     this.audio = new RivalAudio();
     this.lights.className = 'race-lights hidden';

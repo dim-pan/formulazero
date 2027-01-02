@@ -21,8 +21,9 @@ import { Rider, type Seen } from './rider';
 
 const dir = 'public/track/bergspiel', data = JSON.parse(readFileSync(`${dir}/track.json`, 'utf8')) as TrackData, bin = readFileSync(`${dir}/terrain.bin`);
 const ground = new TrackGround(data, terrainFromBin(data.terrain, bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)));
-const offsets = (JSON.parse(readFileSync(`${dir}/raceline.json`, 'utf8')) as { offsets: number[] }).offsets;
-const base = new RaceDriver(ground, racingLine(data, car2026(), offsets), car2026());
+const { offsets, practice } = JSON.parse(readFileSync(`${dir}/raceline.json`, 'utf8')) as { offsets: number[]; practice: number[] };
+const base = new RaceDriver(ground, racingLine(data, car2026(), offsets), car2026(), { practice });
+const stranger = new RaceDriver(ground, racingLine(data, car2026(), offsets), car2026()); // without practice, as on a player-made track
 const DT = 1 / 1000;
 
 function start(o: { level?: Level; rivals?: number; seed?: number; laps?: number; pace?: number } = {}) {
@@ -192,12 +193,12 @@ describe('race against the computer', () => {
     expect(spent.length).toBeGreaterThan(1);
     expect(Math.max(...spent)).toBeGreaterThan(0.15);
     // Side by side at 216 km/h, one with an empty battery and one with half of it: 5 s down the straight.
-    const s = ground.length - 500, go = (soc: number, boost: boolean) => {
+    const s = ground.length - 300, go = (soc: number, boost: boolean) => {
       const car = new Car(car2026(), ground), d = base.copy(), p = sideOf(ground, s, d.offset[Math.round(s / data.step) % ground.n]);
       car.params.assists.autoShift = true;
       car.reset(v3(p.x, 0, p.z), p.heading, 60);
       car.state.soc = soc * car.params.powertrain.esCapacity;
-      for (let t = 0; t < 5; t += DT) car.step(DT, { ...idleControls(), ...d.drive(car), shiftUp: false, shiftDown: false, deploy: boost, boost });
+      for (let t = 0; t < 5; t += DT) car.step(DT, { ...idleControls(), ...d.drive(car), throttle: 1, brake: 0, shiftUp: false, shiftDown: false, deploy: boost, boost });
       const at = ground.locate(car.state.pos.x, car.state.pos.z)!.s;
       return at < s ? at + ground.length : at;
     };
@@ -393,9 +394,9 @@ describe('one rival at the wheel', () => {
   // On the last straight, where the racing line runs along the left edge: the only way past is on the right.
   const s = ground.length - 200, V = 60;
   const seat = () => {
-    const car = new Car(car2026(), ground), p = sideOf(ground, s, base.offset[Math.round(s / data.step) % ground.n]);
+    const car = new Car(car2026(), ground), p = sideOf(ground, s, stranger.offset[Math.round(s / data.step) % ground.n]);
     car.reset(v3(p.x, 0, p.z), p.heading, V);
-    return new Rider(base, car, ground, () => 0.5);
+    return new Rider(stranger, car, ground, () => 0.5);
   };
   const seen = (ds: number, side: number, v: number): Seen => ({ s: s + ds, side, d: 0, v, down: false, player: false, drift: 0 });
 

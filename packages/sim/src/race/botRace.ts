@@ -59,6 +59,7 @@ const TOW_LEFT = 0.3; // share of the player's own slipstream that one they sit 
 const RUN_FOR = 5; // s on which it counts to keep the speed it has over the player
 const CLEAR_BY = 2; // m ahead of the player that makes a pass
 const SHY = { brake: 0.45, steer: 0.08, across: 11, stays: 0.4 }; // the most it does to stay clear of the player: share of the brakes, rad of steering, m/s^2 across the road; and how much of that before it comes no further over
+const GUESS = 0.08, GUESS_MOST = 1.02; // pace more where the driver has not practised (player-made tracks): its plan there is that much slower, and the most of it
 const PACE_TIMES = 0.85; // the gaps are counted at this pace
 
 export type Phase = 'grid' | 'lights' | 'race' | 'over';
@@ -180,7 +181,8 @@ export class BotRace {
   constructor(private readonly o: RaceSetup) {
     const { ground, params, driver, player } = o;
     this.rnd = random(o.seed);
-    this.spec = LEVEL[o.level];
+    const level = LEVEL[o.level], more = (pace: number) => (driver.practised ? pace : Math.min(GUESS_MOST, pace + GUESS));
+    this.spec = { ...level, pace: [more(level.pace[0]), more(level.pace[1])], start: more(level.start) };
     this.length = ground.length;
     this.box = Math.floor(o.rivals / 2);
     this.pack = new Pack(this.spec, o.rivals, this.rnd);

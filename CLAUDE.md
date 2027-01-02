@@ -16,6 +16,8 @@ Browser driving sim: a 2026-spec hybrid open-wheeler on real circuit layouts. Se
   own car and physics. The slipstream (`tow.ts`) is about twice the real thing on purpose, and is applied outside `Car.step`: it exists in these
   races and online ones (`wake.ts`: each game works out its own car's), so laps that count are driven without it. Q holds it on straights (`follower.ts`): it only steers, and gives the wheel back before
   every turn. After changing grip or braking, run the tests in `race/`.
+  How fast rivals take each corner is learnt: after changing the car, a built-in track or `raceDriver.ts`, run `npx tsx scripts/track/practice.ts [track...]`
+  (writes `practice` into `raceline.json`; player-made tracks have none). The player gets strikes and penalties as online; rivals do not.
 - `packages/net/` (`@fz/net`) - multiplayer wire protocol, clock sync and remote-car interpolation. Same
   headless rules as the sim; shared by the game and the server.
 - `apps/server/` (`@fz/server`) - realtime WebSocket game server on Railway (rooms, Supabase JWT auth, relay).

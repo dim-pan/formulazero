@@ -1671,7 +1671,7 @@ async function startBotRace(config: NonNullable<typeof botRace>): Promise<void> 
   const line = racingLine(ground.data, stockParams, j && j.offsets.length === ground.n ? j.offsets : undefined);
   const toGrid = () => { reset(); prev = structuredClone(car.state); mp?.noteGridPlacement(); snaps.length = 0; };
   mp = bots = new BotSession({
-    config, scene: world.scene, hud: document.getElementById('hud')!, banners, ground, line, params: stockParams, car, toGrid,
+    config, scene: world.scene, hud: document.getElementById('hud')!, banners, ground, line, practice: j?.practice, params: stockParams, car, toGrid,
     tone: (kind) => audio.startTone(kind), bus: () => audio.bus, onHome: () => hud.onHome?.(), device: () => controls.device, event: trackEvent,
   });
   toGrid();

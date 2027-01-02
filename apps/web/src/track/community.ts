@@ -106,10 +106,11 @@ export async function loadCommunity(map: string, hash: string): Promise<Communit
   return current;
 }
 
-/** Racing line offsets: measured for the built-in circuits, solved here for player-made ones. */
-export const racelineOf = (id: string): Promise<{ offsets: number[] } | null> => {
+/** Racing line offsets: measured for the built-in circuits, solved here for player-made ones. `practice`: what the computer rivals have learnt there. */
+export interface Raceline { offsets: number[]; practice?: number[] }
+export const racelineOf = (id: string): Promise<Raceline | null> => {
   const own = sceneryOf(id);
-  return own ? Promise.resolve({ offsets: own.scenery.line }) : fetchJson<{ offsets: number[] }>(`${import.meta.env.BASE_URL}track/${id}/raceline.json`);
+  return own ? Promise.resolve({ offsets: own.scenery.line }) : fetchJson<Raceline>(`${import.meta.env.BASE_URL}track/${id}/raceline.json`);
 };
 
 /** Land colours (sRGB) in the range of the aerial photos the built-in circuits use, and how much of the grass scan shows up close. */
